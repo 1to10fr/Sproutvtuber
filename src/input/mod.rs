@@ -16,6 +16,8 @@ pub enum Action {
     Auto,
     NextCharacter,
     ToggleMic,
+    /// Show or hide the floating avatar window.
+    ToggleAvatar,
 }
 
 /// Modifiers plus one key. `key` uses egui's key names ("A", "F1", "ArrowUp").

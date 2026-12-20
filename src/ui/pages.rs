@@ -6,7 +6,8 @@ use super::theme::*;
 use crate::state::AppState;
 
 pub fn settings(ui: &mut Ui, st: &mut AppState) {
-    page_title(ui, "Settings", "Where things are stored.");
+    page_title(ui, "Settings", "Avatar window options and where things are stored.");
+    super::avatar_window::options_card(ui, st);
     card(ui, |ui| {
         card_title(ui, "Data folder");
         ui.label(muted("Settings and imported images live here:"));

@@ -100,3 +100,21 @@ fn missing_fields_and_bad_values_are_repaired() {
     assert_eq!(s.audio.release_ms, 350);
     assert_eq!(s.current_character, s.characters[0].id);
 }
+
+#[test]
+fn avatar_window_defaults_survive_old_files_and_bad_values_are_fixed() {
+    use rustyvtuber::config::AvatarBackground;
+    let path = temp_file("window");
+    // A 0.2-era file with no avatar_window section.
+    std::fs::write(&path, r#"{"version":2}"#).unwrap();
+    let s = Settings::load_from(&path).settings;
+    assert!(!s.avatar_window.open);
+    assert!(s.avatar_window.borderless);
+    assert_eq!(s.avatar_window.background, AvatarBackground::Transparent);
+
+    std::fs::write(&path, r#"{"avatar_window":{"size":[5.0,999999.0],"position":[1e9,0.0],"background":"Green"}}"#).unwrap();
+    let w = Settings::load_from(&path).settings.avatar_window;
+    assert_eq!(w.size, [120.0, 4000.0]);
+    assert_eq!(w.position, None);
+    assert_eq!(w.background, AvatarBackground::Green);
+}

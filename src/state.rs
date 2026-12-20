@@ -296,6 +296,12 @@ impl AppState {
         }
     }
 
+    pub fn toggle_avatar_window(&mut self) {
+        let w = &mut self.settings.avatar_window;
+        w.open = !w.open;
+        self.mark_dirty();
+    }
+
     // ----- expressions & hotkeys -----
 
     /// Switch to `expr`. Pressing the same expression again returns to Auto.
@@ -319,6 +325,7 @@ impl AppState {
             Action::Auto => "Back to automatic".to_owned(),
             Action::NextCharacter => "Next character".to_owned(),
             Action::ToggleMic => "Toggle microphone".to_owned(),
+            Action::ToggleAvatar => "Show/hide avatar window".to_owned(),
         }
     }
 
@@ -381,6 +388,7 @@ impl AppState {
                 let next = chars[(i + 1) % chars.len()].id.clone();
                 self.select_character(&next);
             }
+            Action::ToggleAvatar => self.toggle_avatar_window(),
             Action::ToggleMic => {
                 if self.audio.is_running() {
                     self.stop_capture();

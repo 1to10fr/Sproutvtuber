@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::avatar::character::Character;
 use crate::input::Binding;
 
-pub const SETTINGS_VERSION: u32 = 2;
+pub const SETTINGS_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -29,6 +29,44 @@ impl Default for AudioSettings {
     }
 }
 
+/// Fill drawn behind the avatar in the floating window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AvatarBackground {
+    #[default]
+    Transparent,
+    /// Solid colours for OBS Chroma Key when transparent capture doesn't work.
+    Green,
+    Magenta,
+    Blue,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AvatarWindowSettings {
+    pub open: bool,
+    pub borderless: bool,
+    pub always_on_top: bool,
+    pub click_through: bool,
+    pub background: AvatarBackground,
+    pub size: [f32; 2],
+    /// Last known top-left of the window; `None` lets the OS choose.
+    pub position: Option<[f32; 2]>,
+}
+
+impl Default for AvatarWindowSettings {
+    fn default() -> Self {
+        Self {
+            open: false,
+            borderless: true,
+            always_on_top: false,
+            click_through: false,
+            background: AvatarBackground::Transparent,
+            size: [420.0, 520.0],
+            position: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -37,6 +75,7 @@ pub struct Settings {
     pub characters: Vec<Character>,
     pub current_character: String,
     pub hotkeys: Vec<Binding>,
+    pub avatar_window: AvatarWindowSettings,
 }
 
 impl Default for Settings {
@@ -48,6 +87,7 @@ impl Default for Settings {
             current_character: first.id.clone(),
             characters: vec![first],
             hotkeys: Vec::new(),
+            avatar_window: AvatarWindowSettings::default(),
         }
     }
 }
@@ -75,6 +115,11 @@ impl Settings {
         });
         for b in &mut self.hotkeys {
             b.duration_secs = b.duration_secs.filter(|d| *d > 0.0).map(|d| d.min(600.0));
+        }
+        let w = &mut self.avatar_window;
+        w.size = w.size.map(|v| if v.is_finite() { v.clamp(120.0, 4000.0) } else { 400.0 });
+        if w.position.is_some_and(|p| p.iter().any(|v| !v.is_finite() || v.abs() > 30000.0)) {
+            w.position = None;
         }
         if self.characters.is_empty() {
             self.characters.push(Character::default());

@@ -141,7 +141,17 @@ fn side_cards(ui: &mut Ui, st: &mut AppState) {
     });
     card(ui, |ui| {
         card_title(ui, "Avatar window");
-        ui.add_enabled(false, egui::Button::new("Open floating window")).on_disabled_hover_text("Arrives in Milestone 0.3");
-        ui.label(muted("A separate transparent window for OBS is planned for 0.3."));
+        let open = st.settings.avatar_window.open;
+        ui.horizontal(|ui| {
+            let label = if open { "Hide floating window" } else { "Open floating window" };
+            let clicked = if open { ui.button(label).clicked() } else { ui.add(primary(label)).clicked() };
+            if clicked {
+                st.toggle_avatar_window();
+            }
+            if ui.button("Options").clicked() {
+                st.page = Page::Settings;
+            }
+        });
+        ui.label(muted("A separate window with just your avatar, for OBS."));
     });
 }

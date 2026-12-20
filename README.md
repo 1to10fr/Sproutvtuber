@@ -4,7 +4,7 @@ A cute, native PNGTuber app written in Rust (eframe/egui + wgpu, cpal for audio)
 Load a transparent Idle PNG and a Talking PNG, pick your microphone, and the
 avatar switches when you speak.
 
-**Status: Milestone 0.2.** Expressions, custom expressions, hotkeys and the priority system are in. The floating OBS window (0.3) is not built yet.
+**Status: Milestone 0.3.** Expressions, hotkeys, the priority system and the floating OBS avatar window are in.
 
 ## Build and run
 
@@ -43,9 +43,27 @@ Covers RMS, attack/release/hysteresis, expression priority and settings recovery
 - Windows and Linux/X11: shortcuts are system-wide. Linux/Wayland: apps can't grab keys globally, so shortcuts only work while Rustyvtuber is focused (the Hotkeys page says so). If another program owns a shortcut, a "!" appears next to it; it still works while Rustyvtuber is focused.
 - Existing 0.1 settings load unchanged.
 
+## Floating avatar window (0.3)
+Open it from Studio (or the "Show/hide avatar window" hotkey). It shows only the avatar. Options live in Settings:
+- Transparent background, or a solid Green/Magenta/Blue one for OBS Chroma Key.
+- Borderless (drag anywhere to move, drag an edge to resize, right-click for a menu) or with a title bar.
+- Always on top, click-through, and a size you can type in. Size and position are remembered.
+- If the avatar has no image yet, the sprout mascot is shown so the window is never empty.
+
+| | Windows | Linux X11 | Linux Wayland |
+|---|---|---|---|
+| Transparent window | yes | needs a compositor | compositor-dependent |
+| Always on top | yes | depends on the window manager | not possible; use a compositor window rule |
+| Click-through | yes | yes | most compositors |
+| Remembered position | yes | yes | no (compositor decides) |
+
+The Settings page shows these notes for the platform you're actually on.
+
+**OBS:** add a Window Capture source and choose "Rustyvtuber Avatar". Whether transparency survives capture depends on your OBS version and OS and has **not** been verified. The Green background plus a Chroma Key filter is the reliable fallback.
+
 ## Known limitations
-- No floating/OBS window yet (0.3), and no show/hide-avatar hotkey until then.
 - Hotkeys use Ctrl/Shift/Alt only (no Windows/Super key).
+- The avatar window is drawn by the main app loop; it keeps updating while the main window is minimized (eframe still runs the app then), but closing the main window closes everything.
 - Image decoding happens on first use on the UI thread (large PNGs may cause a brief pause once).
 - Nav icons are simple dots; a bundled icon font and app icon come in the polish milestone.
-- The GUI and global hotkeys have been compiled and unit-tested, but not run on a real Windows or Linux desktop by the author of this code.
+- Compiled and unit-tested only. The GUI, global hotkeys, transparency and OBS capture have not been run on a real Windows or Linux desktop by the author of this code.

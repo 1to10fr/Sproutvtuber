@@ -19,6 +19,7 @@ impl eframe::App for RustyApp {
         let ctx = ui.ctx().clone();
         self.state.tick(&ctx);
         ui::show(ui, &mut self.state);
+        ui::avatar_window::show(&ctx, &mut self.state);
     }
 
     fn on_exit(&mut self) {
@@ -26,6 +27,8 @@ impl eframe::App for RustyApp {
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        ui::theme::CREAM.to_normalized_gamma_f32()
+        // Transparent so the floating avatar window can be see-through. The main
+        // window is opaque and fully covered by panels, so this never shows there.
+        [0.0, 0.0, 0.0, 0.0]
     }
 }

@@ -8,6 +8,7 @@ pub mod audio;
 pub mod avatar;
 pub mod config;
 pub mod input;
+pub mod platform;
 pub mod rendering;
 pub mod state;
 pub mod ui;

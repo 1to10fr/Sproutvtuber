@@ -1,6 +1,7 @@
 //! All drawing code. Pages read and change `AppState` and nothing else.
 
 pub mod audio_settings;
+pub mod avatar_window;
 pub mod avatar_editor;
 pub mod dashboard;
 pub mod expressions;

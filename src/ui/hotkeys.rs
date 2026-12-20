@@ -43,12 +43,12 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
                 ("Back to automatic", Action::Auto),
                 ("Next character", Action::NextCharacter),
                 ("Toggle microphone", Action::ToggleMic),
+                ("Show/hide avatar window", Action::ToggleAvatar),
             ] {
                 row(ui, st, label, action, false);
                 ui.end_row();
             }
         });
-        ui.label(muted("Show/hide avatar arrives with the floating window in 0.3."));
     });
 }
 
