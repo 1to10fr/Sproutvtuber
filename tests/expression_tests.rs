@@ -1,17 +1,58 @@
+use std::time::{Duration, Instant};
+
 use sprouttuber::avatar::character::Character;
 use sprouttuber::avatar::expression::{ControlMode, Expression};
 use sprouttuber::config::Settings;
 
 #[test]
 fn auto_follows_voice() {
-    assert_eq!(ControlMode::Auto.resolve(false), Expression::Idle);
-    assert_eq!(ControlMode::Auto.resolve(true), Expression::Talking);
+    let now = Instant::now();
+    assert_eq!(ControlMode::Auto.resolve(false, now), Expression::Idle);
+    assert_eq!(ControlMode::Auto.resolve(true, now), Expression::Talking);
 }
 
 #[test]
 fn manual_lock_beats_voice() {
-    assert_eq!(ControlMode::Locked(Expression::Idle).resolve(true), Expression::Idle);
-    assert_eq!(ControlMode::Locked(Expression::Talking).resolve(false), Expression::Talking);
+    let now = Instant::now();
+    assert_eq!(ControlMode::Locked(Expression::Angry).resolve(true, now), Expression::Angry);
+    assert_eq!(ControlMode::Locked(Expression::Idle).resolve(true, now), Expression::Idle);
+}
+
+#[test]
+fn temporary_expression_beats_voice_then_expires_to_auto() {
+    let now = Instant::now();
+    let mut mode = ControlMode::temporary(Expression::Shocked, now, Duration::from_secs(3));
+    assert_eq!(mode.resolve(true, now + Duration::from_secs(1)), Expression::Shocked);
+    assert!(mode.remaining(now + Duration::from_secs(1)).is_some());
+    // Even before expire() runs, a lapsed temporary never overrides the mic.
+    assert_eq!(mode.resolve(true, now + Duration::from_secs(4)), Expression::Talking);
+    assert!(!mode.expire(now + Duration::from_secs(1)));
+    assert!(mode.expire(now + Duration::from_secs(4)));
+    assert_eq!(mode, ControlMode::Auto);
+}
+
+#[test]
+fn expression_keys_roundtrip_and_stay_compatible() {
+    for e in Expression::built_in() {
+        assert_eq!(Expression::from_key(&e.key()), Some(e));
+    }
+    assert_eq!(Expression::Idle.key(), "idle");
+    assert_eq!(Expression::from_key("custom-abc"), Some(Expression::Custom("abc".into())));
+    assert_eq!(Expression::from_key("nonsense"), None);
+}
+
+#[test]
+fn custom_expressions_can_be_added_renamed_and_removed() {
+    let mut c = Character::new("T");
+    let e = c.add_custom("Smug");
+    let Expression::Custom(id) = e.clone() else { panic!() };
+    assert_eq!(c.label(&e), "Smug");
+    assert_eq!(c.all_expressions().len(), 10);
+    c.set_image(&e.key(), "x.png".into());
+    c.remove_custom(&id);
+    assert_eq!(c.all_expressions().len(), 9);
+    assert!(c.image_path(&e.key()).is_none());
+    assert!(!c.has_expression(&e));
 }
 
 #[test]

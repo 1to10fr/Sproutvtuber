@@ -37,10 +37,13 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
                     ("Quiet", LAVENDER_SOFT, LAVENDER_DEEP)
                 };
                 widgets::pill(ui, t, f, c);
-                widgets::pill(ui, shown.label(), LAVENDER_SOFT, LAVENDER_DEEP);
+                if let Some(left) = st.mode.remaining(std::time::Instant::now()) {
+                    widgets::pill(ui, &format!("Holding {}s", left.as_secs() + 1), PEACH_SOFT, PEACH_DEEP);
+                }
+                widgets::pill(ui, &st.current_character().label(&shown), LAVENDER_SOFT, LAVENDER_DEEP);
             });
         });
-        let stage_h = (avail_h - 200.0).max(240.0);
+        let stage_h = (avail_h - 240.0).max(220.0);
         match &image {
             ImageState::Ready(tex) => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Image(tex), talking),
             _ => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Placeholder, talking),
@@ -64,14 +67,22 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
                 ui.label(muted(" "));
             }
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(muted("Expression"));
             if widgets::chip(ui, "Auto", st.mode == ControlMode::Auto).clicked() {
                 st.mode = ControlMode::Auto;
             }
-            for e in Expression::ALL {
-                if widgets::chip(ui, e.label(), st.mode == ControlMode::Locked(e)).clicked() {
-                    st.mode = ControlMode::Locked(e);
+            // Show expressions that have an image, plus the two basics.
+            for e in st.current_character().all_expressions() {
+                let usable = st.current_character().image_path(&e.key()).is_some()
+                    || matches!(e, Expression::Idle | Expression::Talking);
+                if !usable {
+                    continue;
+                }
+                let selected = st.mode.manual_expression() == Some(&e);
+                let label = st.current_character().label(&e);
+                if widgets::chip(ui, &label, selected).clicked() {
+                    st.mode = if selected { ControlMode::Auto } else { ControlMode::Locked(e) };
                 }
             }
         });

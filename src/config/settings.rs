@@ -7,8 +7,9 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 use crate::avatar::character::Character;
+use crate::input::Binding;
 
-pub const SETTINGS_VERSION: u32 = 1;
+pub const SETTINGS_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,6 +36,7 @@ pub struct Settings {
     pub audio: AudioSettings,
     pub characters: Vec<Character>,
     pub current_character: String,
+    pub hotkeys: Vec<Binding>,
 }
 
 impl Default for Settings {
@@ -45,6 +47,7 @@ impl Default for Settings {
             audio: AudioSettings::default(),
             current_character: first.id.clone(),
             characters: vec![first],
+            hotkeys: Vec::new(),
         }
     }
 }
@@ -62,6 +65,17 @@ impl Settings {
         self.audio.threshold_db = self.audio.threshold_db.clamp(-60.0, -5.0);
         self.audio.attack_ms = self.audio.attack_ms.min(500);
         self.audio.release_ms = self.audio.release_ms.clamp(50, 3000);
+        // One binding per action and per shortcut; keep the first of any duplicates.
+        let mut seen_actions = std::collections::HashSet::new();
+        let mut seen_shortcuts = std::collections::HashSet::new();
+        self.hotkeys.retain(|b| {
+            crate::input::code_for(&b.shortcut.key).is_some()
+                && seen_actions.insert(b.action.clone())
+                && seen_shortcuts.insert(b.shortcut.clone())
+        });
+        for b in &mut self.hotkeys {
+            b.duration_secs = b.duration_secs.filter(|d| *d > 0.0).map(|d| d.min(600.0));
+        }
         if self.characters.is_empty() {
             self.characters.push(Character::default());
         }

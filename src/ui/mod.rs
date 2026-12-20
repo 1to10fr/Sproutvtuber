@@ -4,6 +4,7 @@ pub mod audio_settings;
 pub mod avatar_editor;
 pub mod dashboard;
 pub mod expressions;
+pub mod hotkeys;
 pub mod pages;
 pub mod theme;
 pub mod widgets;
@@ -31,7 +32,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
                     Page::Characters => avatar_editor::show(ui, st),
                     Page::Expressions => expressions::show(ui, st),
                     Page::Audio => audio_settings::show(ui, st),
-                    Page::Hotkeys => pages::hotkeys(ui),
+                    Page::Hotkeys => hotkeys::show(ui, st),
                     Page::Settings => pages::settings(ui, st),
                     Page::Studio => {}
                 });
@@ -53,7 +54,7 @@ fn sidebar(ui: &mut Ui, st: &mut AppState) {
 
     let dots = [MINT_DEEP, LAVENDER_DEEP, PEACH_DEEP, MINT_DEEP, LAVENDER_DEEP, MUTED];
     for (page, dot) in Page::ALL.into_iter().zip(dots) {
-        let label = if page == Page::Hotkeys { "Hotkeys  (soon)" } else { page.label() };
+        let label = page.label();
         if widgets::nav_item(ui, label, dot, st.page == page).clicked() {
             st.page = page;
         }

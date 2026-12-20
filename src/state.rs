@@ -1,5 +1,6 @@
 //! Application state shared by all pages. Holds no drawing code.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -13,6 +14,8 @@ use crate::audio::smoothing::GateConfig;
 use crate::avatar::character::Character;
 use crate::avatar::expression::{ControlMode, Expression};
 use crate::config::{Settings, paths};
+use crate::input::hotkeys::HotkeyService;
+use crate::input::{Action, Binding, Shortcut, find_conflict};
 use crate::rendering::image_loader::{TextureCache, load_color_image};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,6 +80,12 @@ pub struct AppState {
     pub notices: Vec<Notice>,
     /// Character id awaiting delete confirmation.
     pub confirm_delete: Option<String>,
+    pub hotkeys: HotkeyService,
+    /// Action whose shortcut is being recorded on the Hotkeys page.
+    pub recording: Option<Action>,
+    /// Per-action registration problems from the OS.
+    pub hotkey_errors: HashMap<Action, String>,
+    last_fired: HashMap<Action, Instant>,
     dirty_since: Option<Instant>,
     pending_import: Option<PendingImport>,
 }
@@ -98,6 +107,10 @@ impl AppState {
             page: Page::Studio,
             notices: Vec::new(),
             confirm_delete: None,
+            hotkeys: HotkeyService::new(),
+            recording: None,
+            hotkey_errors: HashMap::new(),
+            last_fired: HashMap::new(),
             dirty_since: None,
             pending_import: None,
         };
@@ -105,6 +118,7 @@ impl AppState {
             state.notify(NoticeLevel::Warning, w);
         }
         state.refresh_devices();
+        state.sync_hotkeys();
         if state.settings.audio.capture_on_launch {
             state.start_capture();
         }
@@ -207,8 +221,8 @@ impl AppState {
         }
     }
 
-    pub fn texture_for(&mut self, ctx: &Context, expr: Expression) -> ImageState {
-        let Some(rel) = self.current_character().image_path(expr.key()).map(str::to_owned) else {
+    pub fn texture_for(&mut self, ctx: &Context, expr: &Expression) -> ImageState {
+        let Some(rel) = self.current_character().image_path(&expr.key()).map(str::to_owned) else {
             return ImageState::Unassigned;
         };
         let path = paths::resolve(&self.app_dir, &rel);
@@ -221,11 +235,11 @@ impl AppState {
     /// What the stage should show: the wanted expression, or Idle if that has no usable image.
     /// The bool is true when we fell back.
     pub fn stage_image(&mut self, ctx: &Context) -> (Expression, ImageState, bool) {
-        let want = self.mode.resolve(self.audio.talking);
-        match self.texture_for(ctx, want) {
+        let want = self.mode.resolve(self.audio.talking, Instant::now());
+        match self.texture_for(ctx, &want) {
             ImageState::Ready(t) => (want, ImageState::Ready(t), false),
             other if want == Expression::Idle => (want, other, false),
-            _ => (Expression::Idle, self.texture_for(ctx, Expression::Idle), true),
+            _ => (Expression::Idle, self.texture_for(ctx, &Expression::Idle), true),
         }
     }
 
@@ -259,7 +273,7 @@ impl AppState {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => None,
         };
-        let (character_id, expression) = (p.character_id.clone(), p.expression);
+        let (character_id, expression) = (p.character_id.clone(), p.expression.clone());
         self.pending_import = None;
         if let Some(src) = result {
             self.finish_import(&character_id, expression, &src);
@@ -271,14 +285,134 @@ impl AppState {
             self.notify(NoticeLevel::Error, format!("That file isn't a usable PNG: {e:#}"));
             return;
         }
-        match paths::copy_into_library(&self.app_dir, character_id, expression.key(), src) {
+        match paths::copy_into_library(&self.app_dir, character_id, &expression.key(), src) {
             Ok(rel) => {
                 if let Some(c) = self.settings.characters.iter_mut().find(|c| c.id == character_id) {
-                    c.set_image(expression.key(), rel);
+                    c.set_image(&expression.key(), rel);
                 }
                 self.mark_dirty();
             }
             Err(e) => self.notify(NoticeLevel::Error, format!("Couldn't import the image: {e:#}")),
+        }
+    }
+
+    // ----- expressions & hotkeys -----
+
+    /// Switch to `expr`. Pressing the same expression again returns to Auto.
+    /// `hold_secs` makes it temporary; otherwise it stays until changed.
+    pub fn activate(&mut self, expr: Expression, hold_secs: Option<f32>) {
+        if self.mode.manual_expression() == Some(&expr) {
+            self.mode = ControlMode::Auto;
+        } else if let Some(secs) = hold_secs.filter(|s| *s > 0.0) {
+            self.mode = ControlMode::temporary(expr, Instant::now(), Duration::from_secs_f32(secs));
+        } else {
+            self.mode = ControlMode::Locked(expr);
+        }
+    }
+
+    pub fn action_label(&self, action: &Action) -> String {
+        match action {
+            Action::SetExpression(key) => match Expression::from_key(key) {
+                Some(e) if self.current_character().has_expression(&e) => self.current_character().label(&e),
+                _ => "an expression of another character".to_owned(),
+            },
+            Action::Auto => "Back to automatic".to_owned(),
+            Action::NextCharacter => "Next character".to_owned(),
+            Action::ToggleMic => "Toggle microphone".to_owned(),
+        }
+    }
+
+    pub fn binding_for(&self, action: &Action) -> Option<&Binding> {
+        self.settings.hotkeys.iter().find(|b| &b.action == action)
+    }
+
+    pub fn sync_hotkeys(&mut self) {
+        let failures = self.hotkeys.sync(&self.settings.hotkeys);
+        self.hotkey_errors = failures
+            .into_iter()
+            .filter_map(|(i, msg)| self.settings.hotkeys.get(i).map(|b| (b.action.clone(), msg)))
+            .collect();
+    }
+
+    /// Assign a shortcut, refusing (with an explanation) if another action already uses it.
+    pub fn set_binding(&mut self, action: Action, shortcut: Shortcut) -> Result<(), String> {
+        if let Some(other) = find_conflict(&self.settings.hotkeys, &action, &shortcut) {
+            let name = self.action_label(&other.action);
+            return Err(format!("{shortcut} is already used by \"{name}\". Clear that one first or pick another shortcut."));
+        }
+        let duration_secs = self.binding_for(&action).and_then(|b| b.duration_secs);
+        self.settings.hotkeys.retain(|b| b.action != action);
+        self.settings.hotkeys.push(Binding { action, shortcut, duration_secs });
+        self.sync_hotkeys();
+        self.mark_dirty();
+        Ok(())
+    }
+
+    pub fn clear_binding(&mut self, action: &Action) {
+        self.settings.hotkeys.retain(|b| &b.action != action);
+        self.sync_hotkeys();
+        self.mark_dirty();
+    }
+
+    pub fn set_hold_secs(&mut self, action: &Action, secs: f32) {
+        if let Some(b) = self.settings.hotkeys.iter_mut().find(|b| &b.action == action) {
+            b.duration_secs = (secs > 0.0).then_some(secs);
+            self.mark_dirty();
+        }
+    }
+
+    fn run_action(&mut self, binding: Binding) {
+        // Global and in-window detection can both fire for one press.
+        let now = Instant::now();
+        if self.last_fired.get(&binding.action).is_some_and(|t| now.duration_since(*t) < Duration::from_millis(250)) {
+            return;
+        }
+        self.last_fired.insert(binding.action.clone(), now);
+        match &binding.action {
+            Action::SetExpression(key) => {
+                if let Some(e) = Expression::from_key(key).filter(|e| self.current_character().has_expression(e)) {
+                    self.activate(e, binding.duration_secs);
+                }
+            }
+            Action::Auto => self.mode = ControlMode::Auto,
+            Action::NextCharacter => {
+                let chars = &self.settings.characters;
+                let i = chars.iter().position(|c| c.id == self.settings.current_character).unwrap_or(0);
+                let next = chars[(i + 1) % chars.len()].id.clone();
+                self.select_character(&next);
+            }
+            Action::ToggleMic => {
+                if self.audio.is_running() {
+                    self.stop_capture();
+                } else {
+                    self.start_capture();
+                }
+            }
+        }
+    }
+
+    fn handle_hotkeys(&mut self, ctx: &Context) {
+        let global = self.hotkeys.poll();
+        if self.recording.is_some() {
+            return; // while recording, key presses must not trigger anything
+        }
+        let mut fired: Vec<Binding> = global.into_iter().filter_map(|i| self.settings.hotkeys.get(i).cloned()).collect();
+        if !ctx.egui_wants_keyboard_input() {
+            let pressed: Vec<(String, egui::Modifiers)> = ctx.input(|i| {
+                i.events
+                    .iter()
+                    .filter_map(|e| match e {
+                        egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } => Some((key.name().to_owned(), *modifiers)),
+                        _ => None,
+                    })
+                    .collect()
+            });
+            for (name, m) in pressed {
+                fired.extend(self.settings.hotkeys.iter().filter(|b| b.shortcut.matches(&name, m.ctrl, m.shift, m.alt)).cloned());
+            }
+        }
+        for b in fired {
+            self.run_action(b);
         }
     }
 
@@ -305,6 +439,14 @@ impl AppState {
             self.refresh_devices();
         }
         self.poll_import();
+        let now = Instant::now();
+        if self.mode.expire(now) {
+            ctx.request_repaint();
+        }
+        if let Some(left) = self.mode.remaining(now) {
+            ctx.request_repaint_after(left.min(Duration::from_millis(250)));
+        }
+        self.handle_hotkeys(ctx);
         if let Some(since) = self.dirty_since {
             if since.elapsed() > Duration::from_millis(600) {
                 self.save_now();

@@ -4,7 +4,7 @@ A cute, native PNGTuber app written in Rust (eframe/egui + wgpu, cpal for audio)
 Load a transparent Idle PNG and a Talking PNG, pick your microphone, and the
 avatar switches when you speak.
 
-**Status: Milestone 0.1.** Hotkeys (0.2) and the floating OBS window (0.3) are not built yet.
+**Status: Milestone 0.2.** Expressions, custom expressions, hotkeys and the priority system are in. The floating OBS window (0.3) is not built yet.
 
 ## Build and run
 
@@ -35,8 +35,17 @@ cargo test
 ```
 Covers RMS, attack/release/hysteresis, expression priority and settings recovery.
 
-## Known limitations (0.1)
-- Only Idle and Talking expressions; no hotkeys; no floating window yet.
+## Expressions and hotkeys (0.2)
+- Nine built-in expressions (Idle, Talking, Laughing, Angry, Shocked, Crying, Embarrassed, Dead Inside, Goofy) plus any custom ones per character. Only Idle is required.
+- Priority: a temporary expression beats a locked one, which beats the microphone. Automatic Talking never replaces a manual expression.
+- Hotkeys page: record a shortcut per expression, plus Back to automatic, Next character and Toggle microphone. Pressing an expression's shortcut again returns to automatic; "Hold" makes it revert after N seconds.
+- Conflicting shortcuts are refused with a message naming the action that already uses it. Plain letter keys need Ctrl/Shift/Alt.
+- Windows and Linux/X11: shortcuts are system-wide. Linux/Wayland: apps can't grab keys globally, so shortcuts only work while SproutTuber is focused (the Hotkeys page says so). If another program owns a shortcut, a "!" appears next to it; it still works while SproutTuber is focused.
+- Existing 0.1 settings load unchanged.
+
+## Known limitations
+- No floating/OBS window yet (0.3), and no show/hide-avatar hotkey until then.
+- Hotkeys use Ctrl/Shift/Alt only (no Windows/Super key).
 - Image decoding happens on first use on the UI thread (large PNGs may cause a brief pause once).
 - Nav icons are simple dots; a bundled icon font and app icon come in the polish milestone.
-- Windows/Linux GUI behavior has not been tested by the author of this code beyond compiling and unit tests.
+- The GUI and global hotkeys have been compiled and unit-tested, but not run on a real Windows or Linux desktop by the author of this code.
