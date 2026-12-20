@@ -1,0 +1,121 @@
+//! Versioned JSON settings with graceful recovery.
+
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::avatar::character::Character;
+
+pub const SETTINGS_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AudioSettings {
+    /// Saved microphone id; `None` means the system default.
+    pub device_id: Option<String>,
+    /// Talking threshold in dBFS.
+    pub threshold_db: f32,
+    pub attack_ms: u32,
+    pub release_ms: u32,
+    pub capture_on_launch: bool,
+}
+
+impl Default for AudioSettings {
+    fn default() -> Self {
+        Self { device_id: None, threshold_db: -40.0, attack_ms: 40, release_ms: 350, capture_on_launch: true }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub version: u32,
+    pub audio: AudioSettings,
+    pub characters: Vec<Character>,
+    pub current_character: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        let first = Character::default();
+        Self {
+            version: SETTINGS_VERSION,
+            audio: AudioSettings::default(),
+            current_character: first.id.clone(),
+            characters: vec![first],
+        }
+    }
+}
+
+pub struct LoadOutcome {
+    pub settings: Settings,
+    /// Something the user should be told about (e.g. a corrupt file was set aside).
+    pub warning: Option<String>,
+}
+
+impl Settings {
+    /// Fix up anything out of range or inconsistent after loading.
+    pub fn validate(&mut self) {
+        self.version = SETTINGS_VERSION;
+        self.audio.threshold_db = self.audio.threshold_db.clamp(-60.0, -5.0);
+        self.audio.attack_ms = self.audio.attack_ms.min(500);
+        self.audio.release_ms = self.audio.release_ms.clamp(50, 3000);
+        if self.characters.is_empty() {
+            self.characters.push(Character::default());
+        }
+        if !self.characters.iter().any(|c| c.id == self.current_character) {
+            self.current_character = self.characters[0].id.clone();
+        }
+    }
+
+    pub fn load_from(path: &Path) -> LoadOutcome {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return LoadOutcome { settings: Settings::default(), warning: None };
+            }
+            Err(e) => {
+                return LoadOutcome {
+                    settings: Settings::default(),
+                    warning: Some(format!("Couldn't read your settings ({e}). Starting fresh.")),
+                };
+            }
+        };
+        match serde_json::from_str::<Settings>(&text) {
+            Ok(mut settings) => {
+                if settings.version > SETTINGS_VERSION {
+                    tracing::warn!(found = settings.version, "settings written by a newer SproutTuber");
+                }
+                settings.validate();
+                LoadOutcome { settings, warning: None }
+            }
+            Err(e) => {
+                // Keep the broken file so nothing is lost, then start from defaults.
+                let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                let backup = path.with_extension(format!("json.corrupt-{stamp}"));
+                let kept = std::fs::rename(path, &backup).is_ok();
+                tracing::error!(error = %e, "settings file is corrupt");
+                let note = if kept {
+                    format!("Your settings file was damaged, so I started fresh. The old one was kept as {}.", backup.display())
+                } else {
+                    "Your settings file was damaged, so I started fresh.".to_owned()
+                };
+                LoadOutcome { settings: Settings::default(), warning: Some(note) }
+            }
+        }
+    }
+
+    /// Write atomically (temp file then rename) so a crash can't leave half a file.
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        let json = serde_json::to_string_pretty(self)?;
+        std::fs::write(&tmp, json).with_context(|| format!("couldn't write {}", tmp.display()))?;
+        std::fs::rename(&tmp, path).with_context(|| format!("couldn't replace {}", path.display()))?;
+        Ok(())
+    }
+}
