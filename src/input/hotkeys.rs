@@ -31,7 +31,7 @@ impl HotkeyService {
                     manager: None,
                     registered: Vec::new(),
                     by_id: HashMap::new(),
-                    init_error: Some(format!("Global shortcuts aren't available here ({e}). Shortcuts still work while SproutTuber is the active window.")),
+                    init_error: Some(format!("Global shortcuts aren't available here ({e}). Shortcuts still work while Rustyvtuber is the active window.")),
                 }
             }
         }
@@ -74,7 +74,7 @@ impl HotkeyService {
                 }
                 Err(e) => {
                     tracing::warn!(shortcut = %b.shortcut, error = %e, "hotkey registration failed");
-                    failures.push((i, "Another program is probably using this shortcut. It still works while SproutTuber is focused.".to_owned()));
+                    failures.push((i, "Another program is probably using this shortcut. It still works while Rustyvtuber is focused.".to_owned()));
                 }
             }
         }

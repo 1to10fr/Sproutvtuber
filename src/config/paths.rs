@@ -1,4 +1,4 @@
-//! Where SproutTuber keeps its files, and how imported images are stored.
+//! Where Rustyvtuber keeps its files, and how imported images are stored.
 
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -6,14 +6,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use directories::ProjectDirs;
 
-/// Per-user data folder. Set `SPROUTTUBER_HOME` to override (portable installs, tests).
+/// Per-user data folder. Set `RUSTYVTUBER_HOME` to override (portable installs, tests).
 pub fn app_dir() -> PathBuf {
-    if let Some(custom) = std::env::var_os("SPROUTTUBER_HOME") {
+    if let Some(custom) = std::env::var_os("RUSTYVTUBER_HOME") {
         return PathBuf::from(custom);
     }
-    ProjectDirs::from("", "", "SproutTuber")
+    ProjectDirs::from("", "", "Rustyvtuber")
         .map(|d| d.data_dir().to_path_buf())
-        .unwrap_or_else(|| PathBuf::from("sprouttuber-data"))
+        .unwrap_or_else(|| PathBuf::from("rustyvtuber-data"))
 }
 
 pub fn settings_file(app_dir: &Path) -> PathBuf {

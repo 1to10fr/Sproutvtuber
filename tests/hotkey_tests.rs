@@ -1,4 +1,4 @@
-use sprouttuber::input::{Action, Binding, Shortcut, code_for, find_conflict};
+use rustyvtuber::input::{Action, Binding, Shortcut, code_for, find_conflict};
 
 fn binding(action: Action, sc: Shortcut) -> Binding {
     Binding { action, shortcut: sc, duration_secs: None }
@@ -40,11 +40,11 @@ fn conflicts_are_found_but_rebinding_the_same_action_is_not_one() {
 
 #[test]
 fn bindings_survive_json_and_duplicates_are_dropped_on_load() {
-    let mut s = sprouttuber::config::Settings::default();
+    let mut s = rustyvtuber::config::Settings::default();
     let f1 = Shortcut::new(false, false, false, "F1").unwrap();
     s.hotkeys = vec![binding(Action::Auto, f1.clone()), binding(Action::ToggleMic, f1)];
     let json = serde_json::to_string(&s).unwrap();
-    let mut back: sprouttuber::config::Settings = serde_json::from_str(&json).unwrap();
+    let mut back: rustyvtuber::config::Settings = serde_json::from_str(&json).unwrap();
     back.validate();
     assert_eq!(back.hotkeys.len(), 1);
     assert_eq!(back.hotkeys[0].action, Action::Auto);

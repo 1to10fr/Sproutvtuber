@@ -8,7 +8,7 @@ use crate::config::AudioSettings;
 use crate::state::AppState;
 
 pub fn show(ui: &mut Ui, st: &mut AppState) {
-    page_title(ui, "Audio", "Pick your microphone and tell SproutTuber what counts as talking.");
+    page_title(ui, "Audio", "Pick your microphone and tell Rustyvtuber what counts as talking.");
 
     card(ui, |ui| {
         card_title(ui, "Microphone");

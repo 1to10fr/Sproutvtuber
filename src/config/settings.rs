@@ -100,7 +100,7 @@ impl Settings {
         match serde_json::from_str::<Settings>(&text) {
             Ok(mut settings) => {
                 if settings.version > SETTINGS_VERSION {
-                    tracing::warn!(found = settings.version, "settings written by a newer SproutTuber");
+                    tracing::warn!(found = settings.version, "settings written by a newer Rustyvtuber");
                 }
                 settings.validate();
                 LoadOutcome { settings, warning: None }

@@ -1,4 +1,4 @@
-//! SproutTuber: a cute, native PNGTuber application.
+//! Rustyvtuber: a cute, native PNGTuber application.
 //!
 //! Core logic (`audio`, `avatar`, `config`) has no dependency on the GUI.
 //! `rendering` and `ui` are the only modules that touch egui.

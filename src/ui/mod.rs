@@ -46,7 +46,7 @@ fn sidebar(ui: &mut Ui, st: &mut AppState) {
         widgets::sprout_icon(ui.painter(), rect.center(), 34.0, false);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            ui.label(RichText::new("SproutTuber").strong().size(18.0));
+            ui.label(RichText::new("Rustyvtuber").strong().size(18.0));
             ui.label(muted("v0.1  ·  PNGTuber"));
         });
     });

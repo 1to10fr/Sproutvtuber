@@ -1,5 +1,5 @@
-use sprouttuber::audio::detector::{calculate_rms, db_to_linear, is_talking, linear_to_db};
-use sprouttuber::audio::smoothing::{GateConfig, VoiceGate};
+use rustyvtuber::audio::detector::{calculate_rms, db_to_linear, is_talking, linear_to_db};
+use rustyvtuber::audio::smoothing::{GateConfig, VoiceGate};
 
 fn gate() -> VoiceGate {
     VoiceGate::new(GateConfig { open_threshold: 0.1, close_ratio: 0.7, attack: 0.04, release: 0.3 })

@@ -1,4 +1,4 @@
-# SproutTuber
+# Rustyvtuber
 
 A cute, native PNGTuber app written in Rust (eframe/egui + wgpu, cpal for audio).
 Load a transparent Idle PNG and a Talking PNG, pick your microphone, and the
@@ -26,7 +26,7 @@ sudo apt install build-essential pkg-config libasound2-dev libxkbcommon-dev libw
 A Vulkan or OpenGL-capable GPU driver is needed by wgpu. The package list was verified only for `libasound2-dev`/`pkg-config`; if the build asks for another `-dev` package, install it and tell me.
 
 ## Where data lives
-`settings.json` and imported images are stored in your user data folder (shown in Settings). Set `SPROUTTUBER_HOME` to move it.
+`settings.json` and imported images are stored in your user data folder (shown in Settings). Set `RUSTYVTUBER_HOME` to move it.
 Imported images are copied, never overwritten or deleted.
 
 ## Test
@@ -40,7 +40,7 @@ Covers RMS, attack/release/hysteresis, expression priority and settings recovery
 - Priority: a temporary expression beats a locked one, which beats the microphone. Automatic Talking never replaces a manual expression.
 - Hotkeys page: record a shortcut per expression, plus Back to automatic, Next character and Toggle microphone. Pressing an expression's shortcut again returns to automatic; "Hold" makes it revert after N seconds.
 - Conflicting shortcuts are refused with a message naming the action that already uses it. Plain letter keys need Ctrl/Shift/Alt.
-- Windows and Linux/X11: shortcuts are system-wide. Linux/Wayland: apps can't grab keys globally, so shortcuts only work while SproutTuber is focused (the Hotkeys page says so). If another program owns a shortcut, a "!" appears next to it; it still works while SproutTuber is focused.
+- Windows and Linux/X11: shortcuts are system-wide. Linux/Wayland: apps can't grab keys globally, so shortcuts only work while Rustyvtuber is focused (the Hotkeys page says so). If another program owns a shortcut, a "!" appears next to it; it still works while Rustyvtuber is focused.
 - Existing 0.1 settings load unchanged.
 
 ## Known limitations

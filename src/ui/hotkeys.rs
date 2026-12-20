@@ -16,7 +16,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
         if let Some(e) = &st.hotkeys.init_error {
             ui.label(RichText::new(e).color(PEACH_DEEP));
         } else if cfg!(target_os = "linux") && std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland") {
-            ui.label(RichText::new("You're on Wayland, which doesn't let apps listen for keys globally. Shortcuts will work while SproutTuber is the active window. On an X11 session they work everywhere.").color(PEACH_DEEP));
+            ui.label(RichText::new("You're on Wayland, which doesn't let apps listen for keys globally. Shortcuts will work while Rustyvtuber is the active window. On an X11 session they work everywhere.").color(PEACH_DEEP));
         } else {
             ui.label("Shortcuts work system-wide.");
         }

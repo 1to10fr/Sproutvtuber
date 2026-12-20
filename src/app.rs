@@ -3,18 +3,18 @@
 use crate::state::AppState;
 use crate::ui;
 
-pub struct SproutApp {
+pub struct RustyApp {
     state: AppState,
 }
 
-impl SproutApp {
+impl RustyApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         ui::theme::apply(&cc.egui_ctx);
         Self { state: AppState::new() }
     }
 }
 
-impl eframe::App for SproutApp {
+impl eframe::App for RustyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.state.tick(&ctx);

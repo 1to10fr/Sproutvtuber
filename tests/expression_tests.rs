@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
-use sprouttuber::avatar::character::Character;
-use sprouttuber::avatar::expression::{ControlMode, Expression};
-use sprouttuber::config::Settings;
+use rustyvtuber::avatar::character::Character;
+use rustyvtuber::avatar::expression::{ControlMode, Expression};
+use rustyvtuber::config::Settings;
 
 #[test]
 fn auto_follows_voice() {
@@ -65,7 +65,7 @@ fn clearing_an_image_only_unassigns_it() {
 }
 
 fn temp_file(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("sprouttuber-test-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustyvtuber-test-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("settings.json")
 }

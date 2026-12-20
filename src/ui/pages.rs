@@ -15,10 +15,10 @@ pub fn settings(ui: &mut Ui, st: &mut AppState) {
         if ui.button("Copy path").clicked() {
             ui.ctx().copy_text(path);
         }
-        ui.label(muted("Set SPROUTTUBER_HOME to use a different folder (handy for a portable install)."));
+        ui.label(muted("Set RUSTYVTUBER_HOME to use a different folder (handy for a portable install)."));
     });
     card(ui, |ui| {
         card_title(ui, "About");
-        ui.label("SproutTuber 0.1 · a PNGTuber app written in Rust.");
+        ui.label("Rustyvtuber 0.1 · a PNGTuber app written in Rust.");
     });
 }

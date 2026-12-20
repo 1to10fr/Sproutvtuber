@@ -1,20 +1,20 @@
 // Hide the console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use sprouttuber::app::SproutApp;
+use rustyvtuber::app::RustyApp;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> eframe::Result {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("sprouttuber=info,warn")),
+                .unwrap_or_else(|_| EnvFilter::new("rustyvtuber=info,warn")),
         )
         .init();
 
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("SproutTuber")
+            .with_title("Rustyvtuber")
             .with_inner_size([1120.0, 760.0])
             .with_min_inner_size([920.0, 680.0]),
         renderer: eframe::Renderer::Wgpu,
@@ -22,8 +22,8 @@ fn main() -> eframe::Result {
     };
 
     eframe::run_native(
-        "SproutTuber",
+        "Rustyvtuber",
         options,
-        Box::new(|cc| Ok(Box::new(SproutApp::new(cc)))),
+        Box::new(|cc| Ok(Box::new(RustyApp::new(cc)))),
     )
 }
