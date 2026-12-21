@@ -1,6 +1,6 @@
 ; Inno Setup script for the Windows installer. Built by .github/workflows/build.yml.
 #ifndef AppVersion
-  #define AppVersion "0.6.0"
+  #define AppVersion "0.7.0"
 #endif
 
 [Setup]

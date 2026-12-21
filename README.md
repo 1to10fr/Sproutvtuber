@@ -71,6 +71,12 @@ The Settings page shows these notes for the platform you're actually on.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
 
+## 0.7.0
+
+- **Custom avatar-window colour:** pick any colour (Settings -> Avatar window -> Custom), e.g. an exact chroma-key green.
+- **Loud / shouting image:** add a "Loud" Talking image (Expressions page). When you get much louder than your
+  threshold (default +15 dB, adjustable) it shows instead of Talking, then returns shortly after you calm down.
+
 ## 0.6.0
 
 - **Fix:** the avatar window's Green / Magenta / Blue background now actually fills (plus a new Black option).

@@ -89,6 +89,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
     }
     handle_drops(ui, st, &rects);
     blink_card(ui, st, &ctx);
+    shout_card(ui, st, &ctx);
     if let Some(id) = delete_custom {
         // Leave a locked/temporary mode pointing at a deleted expression? Reset to Auto.
         if st.mode.manual_expression() == Some(&Expression::Custom(id.clone())) {
@@ -169,5 +170,39 @@ fn blink_card(ui: &mut Ui, st: &mut AppState, ctx: &egui::Context) {
                 });
             });
         }
+    });
+}
+
+/// Optional image used when you get much louder than usual.
+fn shout_card(ui: &mut Ui, st: &mut AppState, ctx: &egui::Context) {
+    card(ui, |ui| {
+        card_title(ui, "Loud / shouting");
+        ui.label(muted("An optional Talking image that shows when you're much louder than your normal talking level."));
+        let key = "talking_loud";
+        let mut changed = false;
+        let sh = &mut st.current_character_mut().shout;
+        changed |= ui.checkbox(&mut sh.enabled, "Switch to the loud image").changed();
+        ui.horizontal(|ui| {
+            ui.label("Louder than threshold by");
+            changed |= ui.add(egui::Slider::new(&mut sh.extra_db, 3.0..=40.0).suffix(" dB")).changed();
+        });
+        if changed {
+            st.mark_dirty();
+        }
+        let state = st.texture_for_key(ctx, key);
+        ui.horizontal(|ui| {
+            widgets::thumbnail(ui, if let ImageState::Ready(t) = &state { Some(t) } else { None }, 56.0);
+            if let ImageState::Broken(m) = &state {
+                ui.label(RichText::new(m).color(ERR));
+            }
+            let assigned = !matches!(state, ImageState::Unassigned);
+            if ui.add_enabled(!st.import_pending(), primary(if assigned { "Replace image" } else { "Choose image" })).clicked() {
+                st.begin_import_key(ctx, key.to_owned());
+            }
+            if assigned && ui.button("Remove image").clicked() {
+                st.current_character_mut().clear_image(key);
+                st.mark_dirty();
+            }
+        });
     });
 }

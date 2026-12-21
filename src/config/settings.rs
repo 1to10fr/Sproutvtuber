@@ -77,6 +77,8 @@ pub enum AvatarBackground {
     #[default]
     Transparent,
     Black,
+    /// The colour picked in `custom_color`.
+    Custom,
     /// Solid colours for OBS Chroma Key when transparent capture doesn't work.
     Green,
     Magenta,
@@ -91,6 +93,7 @@ pub struct AvatarWindowSettings {
     pub always_on_top: bool,
     pub click_through: bool,
     pub background: AvatarBackground,
+    pub custom_color: [u8; 3],
     pub size: [f32; 2],
     /// Last known top-left of the window; `None` lets the OS choose.
     pub position: Option<[f32; 2]>,
@@ -104,6 +107,7 @@ impl Default for AvatarWindowSettings {
             always_on_top: false,
             click_through: false,
             background: AvatarBackground::Transparent,
+            custom_color: [0, 177, 64],
             size: [420.0, 520.0],
             position: None,
         }

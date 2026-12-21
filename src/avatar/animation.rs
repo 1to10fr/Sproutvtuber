@@ -84,6 +84,62 @@ impl MotionRunner {
 }
 
 
+/// Switch to a `talking_loud` image when you get much louder than your talking threshold.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shout {
+    pub enabled: bool,
+    /// How many dB above the voice threshold counts as loud.
+    pub extra_db: f32,
+}
+
+impl Default for Shout {
+    fn default() -> Self {
+        Self { enabled: true, extra_db: 15.0 }
+    }
+}
+
+/// Keeps the loud state on briefly so the image doesn't flicker.
+#[derive(Debug, Default)]
+pub struct ShoutHold {
+    until: Option<f64>,
+}
+
+impl ShoutHold {
+    pub const HOLD_SECS: f64 = 0.25;
+
+    pub fn update(&mut self, now: f64, level_db: f32, threshold_db: f32, cfg: &Shout, talking: bool) -> bool {
+        if !cfg.enabled || !talking {
+            self.until = None;
+            return false;
+        }
+        if level_db >= threshold_db + cfg.extra_db.clamp(3.0, 40.0) {
+            self.until = Some(now + Self::HOLD_SECS);
+        }
+        matches!(self.until, Some(u) if now < u)
+    }
+
+    pub fn remaining(&self, now: f64) -> Option<f64> {
+        self.until.map(|u| u - now).filter(|r| *r > 0.0)
+    }
+}
+
+#[cfg(test)]
+mod shout_tests {
+    use super::*;
+
+    #[test]
+    fn loud_holds_briefly_then_releases() {
+        let cfg = Shout::default();
+        let mut h = ShoutHold::default();
+        assert!(!h.update(0.0, -30.0, -40.0, &cfg, true)); // only 10 dB over
+        assert!(h.update(0.1, -20.0, -40.0, &cfg, true)); // 20 dB over
+        assert!(h.update(0.25, -30.0, -40.0, &cfg, true)); // still held
+        assert!(!h.update(0.5, -30.0, -40.0, &cfg, true)); // released
+        assert!(!h.update(0.6, -10.0, -40.0, &cfg, false)); // not talking
+    }
+}
+
 /// Automatic blinking. Needs `idle_blink` / `talking_blink` images to do anything.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

@@ -12,8 +12,9 @@ use crate::state::{AppState, ImageState, Visual};
 const EDGE: f32 = 8.0;
 const WINDOW_TITLE: &str = "Rustyvtuber Avatar";
 
-fn background_color(bg: AvatarBackground) -> Color32 {
+fn background_color(bg: AvatarBackground, custom: [u8; 3]) -> Color32 {
     match bg {
+        AvatarBackground::Custom => Color32::from_rgb(custom[0], custom[1], custom[2]),
         AvatarBackground::Transparent => Color32::TRANSPARENT,
         AvatarBackground::Black => Color32::BLACK,
         AvatarBackground::Green => Color32::from_rgb(0, 255, 0),
@@ -59,7 +60,7 @@ pub fn show(ctx: &Context, st: &mut AppState) {
 
         {
             let rect = ui.max_rect();
-            ui.painter().rect_filled(rect, CornerRadius::ZERO, background_color(cfg.background));
+            ui.painter().rect_filled(rect, CornerRadius::ZERO, background_color(cfg.background, cfg.custom_color));
             let response = ui.interact(rect, ui.make_persistent_id("avatar_surface"), Sense::click_and_drag());
             draw_avatar(ui, rect, &visual);
             if cfg.borderless && !cfg.click_through {
@@ -182,6 +183,7 @@ pub fn options_card(ui: &mut Ui, st: &mut AppState) {
                 ("Green", AvatarBackground::Green),
                 ("Magenta", AvatarBackground::Magenta),
                 ("Blue", AvatarBackground::Blue),
+                ("Custom", AvatarBackground::Custom),
             ] {
                 if widgets::chip(ui, label, w.background == bg).clicked() {
                     w.background = bg;
@@ -189,6 +191,12 @@ pub fn options_card(ui: &mut Ui, st: &mut AppState) {
                 }
             }
         });
+        if w.background == AvatarBackground::Custom {
+            ui.horizontal(|ui| {
+                ui.label("Colour");
+                changed |= ui.color_edit_button_srgb(&mut w.custom_color).changed();
+            });
+        }
         if let Some(n) = caps.transparency.note() {
             ui.label(muted(format!("Transparent: {n}")));
         }

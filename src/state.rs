@@ -11,7 +11,7 @@ use crate::audio::capture::{InputDeviceInfo, list_input_devices};
 use crate::audio::detector::db_to_linear;
 use crate::audio::engine::AudioRuntime;
 use crate::audio::smoothing::GateConfig;
-use crate::avatar::animation::{Blinker, MotionRunner, Pose, ease, fade_progress};
+use crate::avatar::animation::{Blinker, ShoutHold, MotionRunner, Pose, ease, fade_progress};
 use crate::avatar::character::Character;
 use crate::avatar::expression::{ControlMode, Expression};
 use crate::config::{Settings, bundle, paths};
@@ -103,6 +103,7 @@ pub struct AppState {
     pub visual: Visual,
     shown_texture: Option<egui::TextureId>,
     blinker: Blinker,
+    shout: ShoutHold,
     was_blinking: bool,
     motion: MotionRunner,
     last_frame: Instant,
@@ -144,6 +145,7 @@ impl AppState {
             shown_texture: None,
             blinker: Blinker::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7)),
             was_blinking: false,
+            shout: ShoutHold::default(),
             motion: MotionRunner::default(),
             last_frame: Instant::now(),
             started: Instant::now(),
@@ -297,7 +299,8 @@ impl AppState {
     /// Decide what to draw and advance the cross-fade. Runs once per frame for all windows.
     fn update_visual(&mut self, ctx: &Context) {
         let (shown, mut image, fell_back) = self.stage_image(ctx);
-        let blinking = self.apply_blink(ctx, &shown, fell_back, &mut image);
+        let shouting = self.apply_shout(ctx, &shown, fell_back, &mut image);
+        let blinking = !shouting && self.apply_blink(ctx, &shown, fell_back, &mut image);
         let new_tex = if let ImageState::Ready(t) = &image { Some(t.id()) } else { None };
         if new_tex != self.shown_texture {
             let instant = blinking != self.was_blinking;
@@ -330,6 +333,26 @@ impl AppState {
         self.visual.shown = shown;
         self.visual.image = image;
         self.visual.fell_back = fell_back;
+    }
+
+    /// Swap in the loud image while you're shouting. Returns whether it is showing.
+    fn apply_shout(&mut self, ctx: &Context, shown: &Expression, fell_back: bool, image: &mut ImageState) -> bool {
+        let cfg = self.current_character().shout.clone();
+        let on = *shown == Expression::Talking && !fell_back && cfg.enabled;
+        let tex = if on { self.texture_for_key(ctx, "talking_loud") } else { ImageState::Unassigned };
+        let ImageState::Ready(t) = tex else {
+            self.shout = ShoutHold::default();
+            return false;
+        };
+        let now = self.started.elapsed().as_secs_f64();
+        let loud = self.shout.update(now, self.audio.level_db, self.settings.audio.threshold_db, &cfg, self.audio.talking);
+        if let Some(r) = self.shout.remaining(now) {
+            ctx.request_repaint_after(Duration::from_secs_f64(r).max(self.frame_interval()));
+        }
+        if loud {
+            *image = ImageState::Ready(t);
+        }
+        loud
     }
 
     /// Swap in the blink frame when it's time. Returns whether a blink is showing.

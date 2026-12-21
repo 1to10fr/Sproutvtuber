@@ -28,7 +28,7 @@ fn safe_key(key: &str) -> String {
 }
 
 fn key_is_known(c: &Character, key: &str) -> bool {
-    if key == "idle_blink" || key == "talking_blink" {
+    if matches!(key, "idle_blink" | "talking_blink" | "talking_loud") {
         return true;
     }
     match Expression::from_key(key) {
