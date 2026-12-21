@@ -71,6 +71,13 @@ The Settings page shows these notes for the platform you're actually on.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
 
+## 0.9.1
+
+- **Hotkeys:** pressing Shift/Ctrl/Alt first no longer ends recording with "not supported"; it waits for the real key.
+  Keys are read by physical position, so Shift+8 records as Shift+8 on any layout.
+- **Blinking:** a blink is no longer skipped when frames are slower than the blink itself (low-end PCs), and the
+  Blinking card has a **Test blink** button.
+
 ## 0.8.0 and 0.9.0
 
 - **Pop:** a small scale bump the moment you start talking (slider, 0 = off).

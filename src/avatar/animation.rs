@@ -266,11 +266,15 @@ impl Blink {
 pub struct Blinker {
     rng: u64,
     next_at: Option<f64>,
+    /// Whether the current blink has been reported at least once.
+    shown: bool,
+    /// Set when frames were so slow the blink window passed unseen; blink on the next frame instead.
+    late_until: Option<f64>,
 }
 
 impl Blinker {
     pub fn new(seed: u64) -> Self {
-        Self { rng: seed | 1, next_at: None }
+        Self { rng: seed | 1, next_at: None, shown: false, late_until: None }
     }
 
     fn rand01(&mut self) -> f64 {
@@ -284,6 +288,8 @@ impl Blinker {
     fn schedule(&mut self, now: f64, cfg: &Blink) {
         let gap = f64::from(cfg.min_secs) + self.rand01() * f64::from(cfg.max_secs - cfg.min_secs);
         self.next_at = Some(now + gap);
+        self.shown = false;
+        self.late_until = None;
     }
 
     /// True while the eyes should be shut.
@@ -297,10 +303,24 @@ impl Blinker {
             self.schedule(now, &cfg);
             return false;
         };
-        let end = at + f64::from(cfg.duration_ms) / 1000.0;
+        let dur = f64::from(cfg.duration_ms) / 1000.0;
+        if let Some(until) = self.late_until {
+            if now < until {
+                return true;
+            }
+            self.schedule(now, &cfg);
+            return false;
+        }
+        let end = at + dur;
         if now < at {
             false
         } else if now < end {
+            self.shown = true;
+            true
+        } else if !self.shown {
+            // A slow PC skipped the whole window: still show one blink, from this frame.
+            self.shown = true;
+            self.late_until = Some(now + dur);
             true
         } else {
             self.schedule(now, &cfg);
@@ -308,8 +328,18 @@ impl Blinker {
         }
     }
 
+    /// Start a blink right away (the "Test blink" button).
+    pub fn blink_now(&mut self, now: f64) {
+        self.next_at = Some(now);
+        self.shown = false;
+        self.late_until = None;
+    }
+
     /// Seconds until the state next changes (for scheduling a repaint).
     pub fn next_change(&self, now: f64, cfg: &Blink) -> Option<f64> {
+        if let Some(u) = self.late_until {
+            return Some((u - now).max(0.0));
+        }
         let at = self.next_at?;
         let end = at + f64::from(cfg.clamped().duration_ms) / 1000.0;
         Some(if now < at { at - now } else { (end - now).max(0.0) })
@@ -344,6 +374,23 @@ mod blink_tests {
         for w in starts.windows(2) {
             assert!(w[1] - w[0] >= 1.95 && w[1] - w[0] <= 4.3, "gap {}", w[1] - w[0]);
         }
+    }
+
+    #[test]
+    fn a_blink_is_never_skipped_by_slow_frames() {
+        let cfg = Blink { enabled: true, min_secs: 1.0, max_secs: 1.0, duration_ms: 100 };
+        let mut b = Blinker::new(9);
+        let mut t = 0.0;
+        let (mut blinks, mut last) = (0, false);
+        while t < 20.0 {
+            let now = b.update(t, &cfg);
+            if now && !last {
+                blinks += 1;
+            }
+            last = now;
+            t += 0.5; // 2 fps: far slower than the blink itself
+        }
+        assert!(blinks >= 10, "only {blinks} blinks at 2 fps");
     }
 
     #[test]

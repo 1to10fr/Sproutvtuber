@@ -436,6 +436,12 @@ impl AppState {
         loud
     }
 
+    /// Blink right now, so you can check your eyes-closed image works.
+    pub fn test_blink(&mut self) {
+        let now = self.started.elapsed().as_secs_f64();
+        self.blinker.blink_now(now);
+    }
+
     /// Swap in the blink frame when it's time. Returns whether a blink is showing.
     fn apply_blink(&mut self, ctx: &Context, shown: &Expression, fell_back: bool, image: &mut ImageState) -> bool {
         let key = match shown {
@@ -764,7 +770,9 @@ impl AppState {
                 i.events
                     .iter()
                     .filter_map(|e| match e {
-                        egui::Event::Key { key, pressed, repeat: false, modifiers, .. } => Some((key.name().to_owned(), *pressed, *modifiers)),
+                        egui::Event::Key { key, physical_key, pressed, repeat: false, modifiers, .. } => {
+                            Some((physical_key.unwrap_or(*key).name().to_owned(), *pressed, *modifiers))
+                        }
                         _ => None,
                     })
                     .collect()

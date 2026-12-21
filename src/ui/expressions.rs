@@ -148,6 +148,10 @@ fn blink_card(ui: &mut Ui, st: &mut AppState, ctx: &egui::Context) {
         if changed {
             st.mark_dirty();
         }
+        if ui.button("Test blink").on_hover_text("Blink once right now").clicked() {
+            st.test_blink();
+            ctx.request_repaint();
+        }
         for (key, label) in [("idle_blink", "Idle, eyes closed"), ("talking_blink", "Talking, eyes closed")] {
             let state = st.texture_for_key(ctx, key);
             ui.horizontal(|ui| {

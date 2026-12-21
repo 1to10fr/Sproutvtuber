@@ -101,7 +101,9 @@ fn capture_recording(ui: &mut Ui, st: &mut AppState) {
     let Some(action) = st.recording.clone() else { return };
     let pressed = ui.input(|i| {
         i.events.iter().find_map(|e| match e {
-            Event::Key { key, pressed: true, repeat: false, modifiers, .. } => Some((key.name().to_owned(), *modifiers)),
+            Event::Key { key, physical_key, pressed: true, repeat: false, modifiers, .. } => {
+                Some((physical_key.unwrap_or(*key).name().to_owned(), *modifiers))
+            }
             _ => None,
         })
     });
@@ -110,7 +112,9 @@ fn capture_recording(ui: &mut Ui, st: &mut AppState) {
         st.recording = None;
         return;
     }
-    if matches!(key.as_str(), "Ctrl" | "Shift" | "Alt") {
+    // Pressing a modifier on its own just means "keep waiting for the real key".
+    let lower = key.to_ascii_lowercase();
+    if ["ctrl", "control", "shift", "alt", "option", "meta", "super", "command", "cmd", "win"].iter().any(|m| lower.contains(m)) {
         return;
     }
     match Shortcut::new(m.ctrl, m.shift, m.alt, &key).and_then(|sc| st.set_binding(action, sc)) {
