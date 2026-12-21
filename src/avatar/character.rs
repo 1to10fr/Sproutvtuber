@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use super::animation::{Blink, Motion, Shout};
+use super::animation::{Blink, Flair, Motion, Shout};
 use super::expression::Expression;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,6 +26,7 @@ pub struct Character {
     pub motion: Motion,
     pub blink: Blink,
     pub shout: Shout,
+    pub flair: Flair,
 }
 
 impl Default for Character {
@@ -45,6 +46,7 @@ impl Character {
             motion: Motion::default(),
             blink: Blink::default(),
             shout: Shout::default(),
+            flair: Flair::default(),
         }
     }
 

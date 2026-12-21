@@ -71,6 +71,15 @@ The Settings page shows these notes for the platform you're actually on.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
 
+## 0.8.0 and 0.9.0
+
+- **Pop:** a small scale bump the moment you start talking (slider, 0 = off).
+- **Sleeping image:** add a `Sleeping` image and the avatar switches to it after a quiet spell (default 2 minutes),
+  and wakes when you talk or change expression.
+- **Talking flap:** add a second Talking frame and the avatar alternates between the two while you speak
+  (default every 150 ms), for a simple mouth-flap look.
+- All of these are per character, optional, and included in character export/import.
+
 ## 0.7.0
 
 - **Custom avatar-window colour:** pick any colour (Settings -> Avatar window -> Custom), e.g. an exact chroma-key green.

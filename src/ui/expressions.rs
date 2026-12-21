@@ -90,6 +90,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
     handle_drops(ui, st, &rects);
     blink_card(ui, st, &ctx);
     shout_card(ui, st, &ctx);
+    flair_card(ui, st, &ctx);
     if let Some(id) = delete_custom {
         // Leave a locked/temporary mode pointing at a deleted expression? Reset to Auto.
         if st.mode.manual_expression() == Some(&Expression::Custom(id.clone())) {
@@ -204,5 +205,53 @@ fn shout_card(ui: &mut Ui, st: &mut AppState, ctx: &egui::Context) {
                 st.mark_dirty();
             }
         });
+    });
+}
+
+/// Pop animation, sleeping image and talking flap.
+fn flair_card(ui: &mut Ui, st: &mut AppState, ctx: &egui::Context) {
+    card(ui, |ui| {
+        card_title(ui, "Extras");
+        let mut changed = false;
+        let f = &mut st.current_character_mut().flair;
+        ui.horizontal(|ui| {
+            ui.label("Pop when you start talking");
+            changed |= ui.add(egui::Slider::new(&mut f.pop, 0.0..=1.0).show_value(false)).changed();
+        });
+        changed |= ui.checkbox(&mut f.sleep_enabled, "Show the sleeping image when quiet for a while").changed();
+        ui.horizontal(|ui| {
+            ui.label("Fall asleep after");
+            changed |= ui.add(egui::Slider::new(&mut f.sleep_after_secs, 5..=1800).suffix(" s")).changed();
+        });
+        changed |= ui.checkbox(&mut f.flap_enabled, "Flap between two talking images").changed();
+        ui.horizontal(|ui| {
+            ui.label("Swap every");
+            changed |= ui.add(egui::Slider::new(&mut f.flap_ms, 60..=600).suffix(" ms")).changed();
+        });
+        if changed {
+            st.mark_dirty();
+        }
+        for (key, label) in [("sleeping", "Sleeping (Idle, eyes shut)"), ("talking_alt", "Talking, second frame")] {
+            let state = st.texture_for_key(ctx, key);
+            ui.horizontal(|ui| {
+                widgets::thumbnail(ui, if let ImageState::Ready(t) = &state { Some(t) } else { None }, 56.0);
+                ui.vertical(|ui| {
+                    ui.label(label);
+                    if let ImageState::Broken(m) = &state {
+                        ui.label(RichText::new(m).color(ERR));
+                    }
+                    ui.horizontal(|ui| {
+                        let assigned = !matches!(state, ImageState::Unassigned);
+                        if ui.add_enabled(!st.import_pending(), primary(if assigned { "Replace image" } else { "Choose image" })).clicked() {
+                            st.begin_import_key(ctx, key.to_owned());
+                        }
+                        if assigned && ui.button("Remove image").clicked() {
+                            st.current_character_mut().clear_image(key);
+                            st.mark_dirty();
+                        }
+                    });
+                });
+            });
+        }
     });
 }

@@ -28,7 +28,7 @@ fn safe_key(key: &str) -> String {
 }
 
 fn key_is_known(c: &Character, key: &str) -> bool {
-    if matches!(key, "idle_blink" | "talking_blink" | "talking_loud") {
+    if matches!(key, "idle_blink" | "talking_blink" | "talking_loud" | "talking_alt" | "sleeping") {
         return true;
     }
     match Expression::from_key(key) {
@@ -91,6 +91,7 @@ pub fn import_character(app_dir: &Path, src: &Path) -> Result<(Character, Vec<St
     ch.motion.bounce = ch.motion.bounce.clamp(0.0, 1.0);
     ch.motion.breathing = ch.motion.breathing.clamp(0.0, 1.0);
     ch.blink = ch.blink.clamped();
+    ch.flair = ch.flair.clamped();
 
     let dir = app_dir.join("characters").join(&ch.id);
     let mut warnings = Vec::new();

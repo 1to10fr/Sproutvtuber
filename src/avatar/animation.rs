@@ -84,6 +84,99 @@ impl MotionRunner {
 }
 
 
+/// Extra touches: a pop when you start talking, a sleeping image, and a two-frame talking flap.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Flair {
+    /// 0..=1: how big the little "pop" is when you start speaking. 0 = off.
+    pub pop: f32,
+    /// Show the `sleeping` image after this long with no talking and nothing else going on.
+    pub sleep_enabled: bool,
+    pub sleep_after_secs: u32,
+    /// Alternate between `talking` and `talking_alt` while you speak.
+    pub flap_enabled: bool,
+    pub flap_ms: u32,
+}
+
+impl Default for Flair {
+    fn default() -> Self {
+        Self { pop: 0.5, sleep_enabled: true, sleep_after_secs: 120, flap_enabled: true, flap_ms: 150 }
+    }
+}
+
+impl Flair {
+    pub fn clamped(&self) -> Flair {
+        Flair {
+            pop: self.pop.clamp(0.0, 1.0),
+            sleep_after_secs: self.sleep_after_secs.clamp(5, 3600),
+            flap_ms: self.flap_ms.clamp(60, 600),
+            ..self.clone()
+        }
+    }
+}
+
+/// True when the flap should show its alternate frame at `now` (seconds).
+pub fn flap_phase(now: f64, flap_ms: u32) -> bool {
+    let step = f64::from(flap_ms.clamp(60, 600)) / 1000.0;
+    ((now / step) as u64) % 2 == 1
+}
+
+/// Short scale bump, started when talking begins.
+#[derive(Debug, Default)]
+pub struct Pop {
+    age: Option<f32>,
+}
+
+impl Pop {
+    pub const SECS: f32 = 0.22;
+    const MAX_GROW: f32 = 0.10;
+
+    pub fn trigger(&mut self) {
+        self.age = Some(0.0);
+    }
+
+    pub fn active(&self) -> bool {
+        self.age.is_some()
+    }
+
+    /// Advance and return the scale multiplier (1.0 when idle).
+    pub fn factor(&mut self, dt: f32, strength: f32) -> f32 {
+        let Some(age) = self.age else { return 1.0 };
+        let age = age + dt;
+        if age >= Self::SECS {
+            self.age = None;
+            return 1.0;
+        }
+        self.age = Some(age);
+        1.0 + strength.clamp(0.0, 1.0) * Self::MAX_GROW * (std::f32::consts::PI * age / Self::SECS).sin()
+    }
+}
+
+#[cfg(test)]
+mod flair_tests {
+    use super::*;
+
+    #[test]
+    fn pop_rises_and_settles() {
+        let mut p = Pop::default();
+        assert_eq!(p.factor(0.016, 1.0), 1.0);
+        p.trigger();
+        let mid = p.factor(Pop::SECS / 2.0, 1.0);
+        assert!(mid > 1.08 && mid <= 1.1001, "{mid}");
+        assert_eq!(p.factor(Pop::SECS, 1.0), 1.0);
+        assert!(!p.active());
+        p.trigger();
+        assert_eq!(p.factor(0.05, 0.0), 1.0); // strength 0 = off
+    }
+
+    #[test]
+    fn flap_alternates() {
+        assert!(!flap_phase(0.0, 150));
+        assert!(flap_phase(0.16, 150));
+        assert!(!flap_phase(0.31, 150));
+    }
+}
+
 /// Switch to a `talking_loud` image when you get much louder than your talking threshold.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
