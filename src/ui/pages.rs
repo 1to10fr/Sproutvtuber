@@ -5,6 +5,26 @@ use egui::Ui;
 use super::theme::*;
 use crate::state::AppState;
 
+fn graphics_card(ui: &mut Ui, st: &mut AppState) {
+    use crate::config::RendererChoice;
+    card(ui, |ui| {
+        card_title(ui, "Graphics");
+        ui.label(muted(format!("Running now: {}", crate::platform::active_renderer().label())));
+        ui.horizontal_wrapped(|ui| {
+            for r in RendererChoice::ALL {
+                if super::widgets::chip(ui, r.label(), st.settings.renderer == r).clicked() {
+                    st.settings.renderer = r;
+                    st.mark_dirty();
+                }
+            }
+        });
+        if st.settings.renderer != crate::platform::active_renderer() {
+            ui.label(egui::RichText::new("Restart Rustyvtuber to apply.").color(WARN));
+        }
+        ui.label(muted("Standard: safest. Transparent avatar: tries to make the floating window see-through. OpenGL: also transparent on many PCs, but some graphics drivers draw the main window wrongly. If the app ever looks broken, start it with the shortcut named after another mode."));
+    });
+}
+
 pub fn settings(ui: &mut Ui, st: &mut AppState) {
     page_title(ui, "Settings", "Avatar window options and where things are stored.");
     card(ui, |ui| {
@@ -34,6 +54,7 @@ pub fn settings(ui: &mut Ui, st: &mut AppState) {
             st.mark_dirty();
         }
     });
+    graphics_card(ui, st);
     super::avatar_window::options_card(ui, st);
     card(ui, |ui| {
         card_title(ui, "Data folder");

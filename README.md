@@ -71,6 +71,9 @@ The Settings page shows these notes for the platform you're actually on.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
 
+## Graphics modes (0.5.3)
+Both renderers are built in. Pick one in Settings > Graphics (restart to apply), with `--renderer wgpu|wgpu-transparent|glow`, or with the `RUSTYVTUBER_RENDERER` variable. The Windows installer adds Start Menu shortcuts for each. Standard (wgpu, opaque main window) is the default because it is the one known to draw the main window correctly on the author's tester's PC; OpenGL makes the avatar window transparent there but corrupted the main window.
+
 ## 0.5.1 fixes (after first real-world testing)
 - Lighter renderer: now uses OpenGL (glow) by default instead of wgpu, with no soft shadows or per-frame decoration, and a refresh cap (15/30/60 fps, default 30). `cargo run --release --features wgpu` brings wgpu back.
 - Microphone: buffer underruns (common on slow PCs) no longer count as errors, so the "microphone stopped / reconnecting" loop is gone. Only real failures (unplugged, permission, stream lost) stop capture, and reconnecting backs off.

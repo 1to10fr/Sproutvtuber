@@ -36,6 +36,17 @@ pub struct OverlayCapabilities {
     pub obs_hint: &'static str,
 }
 
+static ACTIVE_RENDERER: std::sync::OnceLock<crate::config::RendererChoice> = std::sync::OnceLock::new();
+
+/// Remember which renderer this run started with (set once by `main`).
+pub fn set_active_renderer(r: crate::config::RendererChoice) {
+    let _ = ACTIVE_RENDERER.set(r);
+}
+
+pub fn active_renderer() -> crate::config::RendererChoice {
+    ACTIVE_RENDERER.get().copied().unwrap_or_default()
+}
+
 pub fn is_wayland() -> bool {
     cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
 }

@@ -1,6 +1,6 @@
 ; Inno Setup script for the Windows installer. Built by .github/workflows/build.yml.
 #ifndef AppVersion
-  #define AppVersion "0.5.2"
+  #define AppVersion "0.5.3"
 #endif
 
 [Setup]
@@ -32,6 +32,8 @@ Source: "..\target\release\rustyvtuber.exe"; DestDir: "{app}"; Flags: ignorevers
 
 [Icons]
 Name: "{autoprograms}\Rustyvtuber"; Filename: "{app}\rustyvtuber.exe"
+Name: "{autoprograms}\Rustyvtuber (transparent avatar test)"; Filename: "{app}\rustyvtuber.exe"; Parameters: "--renderer wgpu-transparent"
+Name: "{autoprograms}\Rustyvtuber (OpenGL mode)"; Filename: "{app}\rustyvtuber.exe"; Parameters: "--renderer glow"
 Name: "{autodesktop}\Rustyvtuber"; Filename: "{app}\rustyvtuber.exe"; Tasks: desktopicon
 
 [Run]

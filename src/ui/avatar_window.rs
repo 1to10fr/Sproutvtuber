@@ -205,6 +205,7 @@ pub fn options_card(ui: &mut Ui, st: &mut AppState) {
             ui.label("x");
             changed |= ui.add(egui::DragValue::new(&mut w.size[1]).range(120.0..=4000.0).suffix(" px")).changed();
         });
+        ui.label(muted("If the window shows a black background instead of see-through, choose Green here and add a Chroma Key filter in OBS, or try another mode under Graphics."));
         ui.label(muted("Borderless: drag anywhere to move, drag an edge to resize, right-click for a menu."));
         if let Some(n) = caps.positioning.note() {
             ui.label(muted(n));

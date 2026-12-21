@@ -29,6 +29,48 @@ impl Default for AudioSettings {
     }
 }
 
+/// Which graphics backend draws the app. Changing it needs a restart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum RendererChoice {
+    /// wgpu with an opaque main window. The safest choice.
+    #[default]
+    Wgpu,
+    /// wgpu with a transparent-capable window; may make the floating avatar window see-through.
+    WgpuTransparent,
+    /// OpenGL. Makes the avatar window transparent on many PCs, but some graphics drivers draw the main window wrongly.
+    Glow,
+}
+
+impl RendererChoice {
+    pub const ALL: [RendererChoice; 3] = [RendererChoice::Wgpu, RendererChoice::WgpuTransparent, RendererChoice::Glow];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            RendererChoice::Wgpu => "Standard",
+            RendererChoice::WgpuTransparent => "Transparent avatar (wgpu)",
+            RendererChoice::Glow => "OpenGL",
+        }
+    }
+
+    /// Value accepted by `--renderer` and `RUSTYVTUBER_RENDERER`.
+    pub fn arg(self) -> &'static str {
+        match self {
+            RendererChoice::Wgpu => "wgpu",
+            RendererChoice::WgpuTransparent => "wgpu-transparent",
+            RendererChoice::Glow => "glow",
+        }
+    }
+
+    pub fn from_arg(s: &str) -> Option<Self> {
+        match s.to_ascii_lowercase().as_str() {
+            "wgpu" | "standard" => Some(Self::Wgpu),
+            "wgpu-transparent" | "transparent" => Some(Self::WgpuTransparent),
+            "glow" | "opengl" | "gl" => Some(Self::Glow),
+            _ => None,
+        }
+    }
+}
+
 /// Fill drawn behind the avatar in the floating window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum AvatarBackground {
@@ -94,6 +136,7 @@ pub struct Settings {
     pub hotkeys: Vec<Binding>,
     pub avatar_window: AvatarWindowSettings,
     pub appearance: AppearanceSettings,
+    pub renderer: RendererChoice,
 }
 
 impl Default for Settings {
@@ -107,6 +150,7 @@ impl Default for Settings {
             hotkeys: Vec::new(),
             avatar_window: AvatarWindowSettings::default(),
             appearance: AppearanceSettings::default(),
+            renderer: RendererChoice::default(),
         }
     }
 }
