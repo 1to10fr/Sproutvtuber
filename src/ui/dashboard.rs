@@ -22,7 +22,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
 }
 
 fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
-    let Visual { shown, image, fell_back, previous, blend } = st.visual.clone();
+    let Visual { shown, image, fell_back, previous, blend, pose, mirror } = st.visual.clone();
     let talking = st.audio.talking;
     card(ui, |ui| {
         ui.horizontal(|ui| {
@@ -47,7 +47,7 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
             ImageState::Ready(tex) => widgets::avatar_stage(
                 ui,
                 vec2(ui.available_width(), stage_h),
-                Stage::Image { tex, prev: previous.as_ref(), blend },
+                Stage::Image { tex, prev: previous.as_ref(), blend, pose, mirror },
                 talking,
             ),
             _ => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Placeholder, talking),
@@ -94,6 +94,10 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
 }
 
 fn side_cards(ui: &mut Ui, st: &mut AppState) {
+    egui::ScrollArea::vertical().id_salt("studio_side").auto_shrink([false, false]).show(ui, |ui| side_cards_inner(ui, st));
+}
+
+fn side_cards_inner(ui: &mut Ui, st: &mut AppState) {
     card(ui, |ui| {
         card_title(ui, "Voice");
         widgets::level_meter(ui, st.audio.level_db, st.settings.audio.threshold_db, st.audio.talking, 16.0);
@@ -142,6 +146,21 @@ fn side_cards(ui: &mut Ui, st: &mut AppState) {
                 st.page = Page::Expressions;
             }
         });
+        ui.separator();
+        let m = &mut st.current_character_mut().motion;
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            ui.label("Bounce");
+            changed |= ui.add(egui::Slider::new(&mut m.bounce, 0.0..=1.0).show_value(false)).changed();
+        });
+        ui.horizontal(|ui| {
+            ui.label("Breathing");
+            changed |= ui.add(egui::Slider::new(&mut m.breathing, 0.0..=1.0).show_value(false)).changed();
+        });
+        changed |= ui.checkbox(&mut m.mirror, "Mirror image").changed();
+        if changed {
+            st.mark_dirty();
+        }
     });
     card(ui, |ui| {
         card_title(ui, "Avatar window");

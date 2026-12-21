@@ -11,12 +11,12 @@ use crate::audio::capture::{InputDeviceInfo, list_input_devices};
 use crate::audio::detector::db_to_linear;
 use crate::audio::engine::AudioRuntime;
 use crate::audio::smoothing::GateConfig;
-use crate::avatar::animation::{ease, fade_progress};
+use crate::avatar::animation::{MotionRunner, Pose, ease, fade_progress};
 use crate::avatar::character::Character;
 use crate::avatar::expression::{ControlMode, Expression};
 use crate::config::{Settings, paths};
 use crate::input::hotkeys::HotkeyService;
-use crate::input::{Action, Binding, Shortcut, find_conflict};
+use crate::input::{Action, Binding, HotkeyMode, Shortcut, find_conflict};
 use crate::rendering::image_loader::{TextureCache, load_color_image};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +74,8 @@ pub struct Visual {
     /// Image being faded out underneath, while `blend` < 1.
     pub previous: Option<TextureHandle>,
     pub blend: f32,
+    pub pose: Pose,
+    pub mirror: bool,
 }
 
 struct PendingImport {
@@ -95,6 +97,12 @@ pub struct AppState {
     pub confirm_delete: Option<String>,
     pub visual: Visual,
     shown_texture: Option<egui::TextureId>,
+    motion: MotionRunner,
+    last_frame: Instant,
+    started: Instant,
+    held: HashMap<Action, Instant>,
+    /// Expression a dropped PNG file is assigned to.
+    pub drop_target: Expression,
     fade_start: Instant,
     reconnect_at: Option<Instant>,
     pub hotkeys: HotkeyService,
@@ -124,8 +132,13 @@ impl AppState {
             page: Page::Studio,
             notices: Vec::new(),
             confirm_delete: None,
-            visual: Visual { shown: Expression::Idle, image: ImageState::Unassigned, fell_back: false, previous: None, blend: 1.0 },
+            visual: Visual { shown: Expression::Idle, image: ImageState::Unassigned, fell_back: false, previous: None, blend: 1.0, pose: Pose::default(), mirror: false },
             shown_texture: None,
+            motion: MotionRunner::default(),
+            last_frame: Instant::now(),
+            started: Instant::now(),
+            held: HashMap::new(),
+            drop_target: Expression::Idle,
             fade_start: Instant::now(),
             reconnect_at: None,
             hotkeys: HotkeyService::new(),
@@ -286,6 +299,16 @@ impl AppState {
         } else {
             ctx.request_repaint();
         }
+        let now = Instant::now();
+        let dt = now.duration_since(self.last_frame).as_secs_f32().min(0.1);
+        self.last_frame = now;
+        let m = self.current_character().motion.clone();
+        let level = if self.audio.talking { ((self.audio.level_db - self.settings.audio.threshold_db) / 20.0).clamp(0.0, 1.0) } else { 0.0 };
+        self.visual.pose = self.motion.update(dt, level, self.started.elapsed().as_secs_f32(), &m);
+        self.visual.mirror = m.mirror;
+        if m.breathing > 0.0 || (m.bounce > 0.0 && !self.motion.is_settled()) {
+            ctx.request_repaint_after(Duration::from_millis(16));
+        }
         self.visual.shown = shown;
         self.visual.image = image;
         self.visual.fell_back = fell_back;
@@ -433,9 +456,9 @@ impl AppState {
             let name = self.action_label(&other.action);
             return Err(format!("{shortcut} is already used by \"{name}\". Clear that one first or pick another shortcut."));
         }
-        let duration_secs = self.binding_for(&action).and_then(|b| b.duration_secs);
+        let (duration_secs, mode) = self.binding_for(&action).map(|b| (b.duration_secs, b.mode)).unwrap_or_default();
         self.settings.hotkeys.retain(|b| b.action != action);
-        self.settings.hotkeys.push(Binding { action, shortcut, duration_secs });
+        self.settings.hotkeys.push(Binding { action, shortcut, duration_secs, mode });
         self.sync_hotkeys();
         self.mark_dirty();
         Ok(())
@@ -447,6 +470,19 @@ impl AppState {
         self.mark_dirty();
     }
 
+    pub fn set_hotkey_mode(&mut self, action: &Action, mode: HotkeyMode) {
+        if let Some(b) = self.settings.hotkeys.iter_mut().find(|b| &b.action == action) {
+            b.mode = mode;
+            self.mark_dirty();
+        }
+    }
+
+    /// Assign an image file (e.g. dropped onto the window) to an expression of the current character.
+    pub fn import_path(&mut self, expression: Expression, path: &std::path::Path) {
+        let id = self.current_character().id.clone();
+        self.finish_import(&id, expression, path);
+    }
+
     pub fn set_hold_secs(&mut self, action: &Action, secs: f32) {
         if let Some(b) = self.settings.hotkeys.iter_mut().find(|b| &b.action == action) {
             b.duration_secs = (secs > 0.0).then_some(secs);
@@ -454,17 +490,34 @@ impl AppState {
         }
     }
 
-    fn run_action(&mut self, binding: Binding) {
-        // Global and in-window detection can both fire for one press.
+    fn run_action(&mut self, binding: Binding, pressed: bool) {
         let now = Instant::now();
-        if self.last_fired.get(&binding.action).is_some_and(|t| now.duration_since(*t) < Duration::from_millis(250)) {
+        if !pressed {
+            self.held.remove(&binding.action);
+            // Releasing a Hold shortcut returns to automatic.
+            if let (HotkeyMode::Hold, Action::SetExpression(key)) = (binding.mode, &binding.action) {
+                if Expression::from_key(key).as_ref() == self.mode.manual_expression() {
+                    self.mode = ControlMode::Auto;
+                }
+            }
+            return;
+        }
+        // Global and in-window detection can both report one press, and key-repeat can
+        // report it many times: accept a press only if it isn't a duplicate.
+        let recent = self.last_fired.get(&binding.action).is_some_and(|t| now.duration_since(*t) < Duration::from_millis(250));
+        let still_held = self.held.get(&binding.action).is_some_and(|t| now.duration_since(*t) < Duration::from_secs(3));
+        if recent || still_held {
             return;
         }
         self.last_fired.insert(binding.action.clone(), now);
+        self.held.insert(binding.action.clone(), now);
         match &binding.action {
             Action::SetExpression(key) => {
                 if let Some(e) = Expression::from_key(key).filter(|e| self.current_character().has_expression(e)) {
-                    self.activate(e, binding.duration_secs);
+                    match binding.mode {
+                        HotkeyMode::Hold => self.mode = ControlMode::Locked(e),
+                        HotkeyMode::Toggle => self.activate(e, binding.duration_secs),
+                    }
                 }
             }
             Action::Auto => self.mode = ControlMode::Auto,
@@ -490,23 +543,30 @@ impl AppState {
         if self.recording.is_some() {
             return; // while recording, key presses must not trigger anything
         }
-        let mut fired: Vec<Binding> = global.into_iter().filter_map(|i| self.settings.hotkeys.get(i).cloned()).collect();
+        let mut fired: Vec<(Binding, bool)> =
+            global.into_iter().filter_map(|(i, down)| self.settings.hotkeys.get(i).cloned().map(|b| (b, down))).collect();
         if !ctx.egui_wants_keyboard_input() {
-            let pressed: Vec<(String, egui::Modifiers)> = ctx.input(|i| {
+            let events: Vec<(String, bool, egui::Modifiers)> = ctx.input(|i| {
                 i.events
                     .iter()
                     .filter_map(|e| match e {
-                        egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. } => Some((key.name().to_owned(), *modifiers)),
+                        egui::Event::Key { key, pressed, repeat: false, modifiers, .. } => Some((key.name().to_owned(), *pressed, *modifiers)),
                         _ => None,
                     })
                     .collect()
             });
-            for (name, m) in pressed {
-                fired.extend(self.settings.hotkeys.iter().filter(|b| b.shortcut.matches(&name, m.ctrl, m.shift, m.alt)).cloned());
+            for (name, down, m) in events {
+                for b in &self.settings.hotkeys {
+                    // Modifiers are often released before the main key, so match releases by key alone.
+                    let hit = if down { b.shortcut.matches(&name, m.ctrl, m.shift, m.alt) } else { b.shortcut.key == name };
+                    if hit {
+                        fired.push((b.clone(), down));
+                    }
+                }
             }
         }
-        for b in fired {
-            self.run_action(b);
+        for (b, down) in fired {
+            self.run_action(b, down);
         }
     }
 

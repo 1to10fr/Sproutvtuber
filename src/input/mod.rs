@@ -20,6 +20,16 @@ pub enum Action {
     ToggleAvatar,
 }
 
+/// How an expression shortcut behaves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum HotkeyMode {
+    /// Press to switch on, press again to switch off (optionally after a hold time).
+    #[default]
+    Toggle,
+    /// Active only while the keys are held down.
+    Hold,
+}
+
 /// Modifiers plus one key. `key` uses egui's key names ("A", "F1", "ArrowUp").
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub struct Shortcut {
@@ -103,6 +113,8 @@ pub struct Binding {
     /// `None` means the expression stays until the shortcut is pressed again.
     #[serde(default)]
     pub duration_secs: Option<f32>,
+    #[serde(default)]
+    pub mode: HotkeyMode,
 }
 
 /// The binding (other than the one for `action`) that already uses `shortcut`.

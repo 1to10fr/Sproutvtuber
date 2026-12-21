@@ -81,17 +81,15 @@ impl HotkeyService {
         failures
     }
 
-    /// Indices of bindings pressed since the last call.
-    pub fn poll(&self) -> Vec<usize> {
+    /// `(binding index, pressed)` events since the last call; `false` means released.
+    pub fn poll(&self) -> Vec<(usize, bool)> {
         let mut out = Vec::new();
         if self.manager.is_none() {
             return out;
         }
         while let Ok(ev) = GlobalHotKeyEvent::receiver().try_recv() {
-            if ev.state == HotKeyState::Pressed {
-                if let Some(&i) = self.by_id.get(&ev.id) {
-                    out.push(i);
-                }
+            if let Some(&i) = self.by_id.get(&ev.id) {
+                out.push((i, ev.state == HotKeyState::Pressed));
             }
         }
         out

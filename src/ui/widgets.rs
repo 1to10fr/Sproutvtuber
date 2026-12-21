@@ -8,6 +8,7 @@ use egui::{
 
 use super::theme::*;
 use crate::audio::detector::db_to_meter;
+use crate::avatar::animation::Pose;
 
 pub fn pill(ui: &mut Ui, text: &str, fill: Color32, fg: Color32) -> Response {
     Frame::new()
@@ -68,7 +69,7 @@ pub fn level_meter(ui: &mut Ui, level_db: f32, threshold_db: f32, talking: bool,
 
 pub enum Stage<'a> {
     /// `prev` is faded out underneath while `blend` runs from 0 to 1.
-    Image { tex: &'a TextureHandle, prev: Option<&'a TextureHandle>, blend: f32 },
+    Image { tex: &'a TextureHandle, prev: Option<&'a TextureHandle>, blend: f32, pose: Pose, mirror: bool },
     Placeholder,
 }
 
@@ -92,7 +93,7 @@ pub fn avatar_stage(ui: &mut Ui, size: Vec2, content: Stage<'_>, talking: bool) 
 
     let area = rect.shrink(16.0);
     match content {
-        Stage::Image { tex, prev, blend } => paint_blended(&p, area, tex, prev, blend),
+        Stage::Image { tex, prev, blend, pose, mirror } => paint_blended(&p, area, tex, prev, blend, pose, mirror),
         Stage::Placeholder => {
             let s = area.width().min(area.height()).min(260.0);
             sprout_icon(&p, area.center(), s, talking);
@@ -101,11 +102,16 @@ pub fn avatar_stage(ui: &mut Ui, size: Vec2, content: Stage<'_>, talking: bool) 
 }
 
 /// Draw `tex` fitted into `area`, cross-fading over `prev` if there is one.
-pub fn paint_blended(p: &Painter, area: Rect, tex: &TextureHandle, prev: Option<&TextureHandle>, blend: f32) {
-    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+pub fn paint_blended(p: &Painter, area: Rect, tex: &TextureHandle, prev: Option<&TextureHandle>, blend: f32, pose: Pose, mirror: bool) {
+    let uv = if mirror { Rect::from_min_max(pos2(1.0, 0.0), pos2(0.0, 1.0)) } else { Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)) };
+    let usable = Rect::from_min_max(pos2(area.left(), area.top() + area.height() * pose.headroom), area.max);
     let fit = |t: &TextureHandle| {
         let ts = t.resolution_vec2();
-        Rect::from_center_size(area.center(), ts * (area.width() / ts.x).min(area.height() / ts.y))
+        let r = Rect::from_center_size(usable.center(), ts * (usable.width() / ts.x).min(usable.height() / ts.y));
+        // Scale around the bottom-centre so breathing looks like the body rising, then shift for the bounce.
+        let anchor = pos2(r.center().x, r.bottom());
+        let tf = |q: Pos2| anchor + (q - anchor) * pose.scale + vec2(0.0, pose.dy * area.height());
+        Rect::from_min_max(tf(r.min), tf(r.max))
     };
     if let Some(old) = prev {
         p.image(old.id(), fit(old), uv, Color32::WHITE);

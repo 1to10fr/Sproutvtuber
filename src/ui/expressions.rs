@@ -21,11 +21,13 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
         st.mark_dirty();
     }
 
+    ui.label(muted("Tip: click a card, then drag a PNG file anywhere onto this window to set that expression."));
     let mut delete_custom: Option<String> = None;
+    let mut rects: Vec<(Expression, egui::Rect)> = Vec::new();
     for expr in st.current_character().all_expressions() {
         let state = st.texture_for(&ctx, &expr);
         let custom_id = if let Expression::Custom(id) = &expr { Some(id.clone()) } else { None };
-        card(ui, |ui| {
+        let (_, rect) = card_with_rect(ui, |ui| {
             ui.horizontal(|ui| {
                 widgets::thumbnail(ui, if let ImageState::Ready(t) = &state { Some(t) } else { None }, 84.0);
                 ui.vertical(|ui| {
@@ -83,7 +85,9 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
                 });
             });
         });
+        rects.push((expr.clone(), rect));
     }
+    handle_drops(ui, st, &rects);
     if let Some(id) = delete_custom {
         // Leave a locked/temporary mode pointing at a deleted expression? Reset to Auto.
         if st.mode.manual_expression() == Some(&Expression::Custom(id.clone())) {
@@ -93,4 +97,27 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
         st.mark_dirty();
     }
     ui.label(muted("Removing or replacing an image never deletes your original files."));
+}
+
+/// Click a card to choose where dropped files go; draw a highlight around it.
+fn handle_drops(ui: &mut Ui, st: &mut AppState, rects: &[(Expression, egui::Rect)]) {
+    let ctx = ui.ctx().clone();
+    if ctx.input(|i| i.pointer.primary_clicked()) {
+        if let Some(p) = ctx.input(|i| i.pointer.interact_pos()) {
+            if let Some((e, _)) = rects.iter().find(|(_, r)| r.contains(p)) {
+                st.drop_target = e.clone();
+            }
+        }
+    }
+    let dragging = ctx.input(|i| !i.raw.hovered_files.is_empty());
+    if let Some((_, r)) = rects.iter().find(|(e, _)| *e == st.drop_target) {
+        let width = if dragging { 4.0 } else { 1.5 };
+        let color = if dragging { MINT_DEEP } else { LAVENDER };
+        ui.painter().rect_stroke(*r, radius(20.0), egui::Stroke::new(width, color), egui::StrokeKind::Outside);
+    }
+    let dropped: Vec<std::path::PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
+    if let Some(path) = dropped.first() {
+        let target = if rects.iter().any(|(e, _)| *e == st.drop_target) { st.drop_target.clone() } else { Expression::Idle };
+        st.import_path(target, path);
+    }
 }

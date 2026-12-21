@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+use super::animation::Motion;
 use super::expression::Expression;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,6 +23,7 @@ pub struct Character {
     /// Expression key -> image path relative to the app data folder.
     pub expressions: BTreeMap<String, String>,
     pub custom_expressions: Vec<CustomExpression>,
+    pub motion: Motion,
 }
 
 impl Default for Character {
@@ -38,6 +40,7 @@ impl Character {
             description: String::new(),
             expressions: BTreeMap::new(),
             custom_expressions: Vec::new(),
+            motion: Motion::default(),
         }
     }
 

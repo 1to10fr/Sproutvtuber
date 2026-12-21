@@ -94,7 +94,7 @@ fn remember_geometry(st: &mut AppState, info: &egui::ViewportInfo) {
 fn draw_avatar(ui: &Ui, rect: Rect, visual: &Visual, talking: bool) {
     let painter = ui.painter();
     match &visual.image {
-        ImageState::Ready(tex) => widgets::paint_blended(painter, rect, tex, visual.previous.as_ref(), visual.blend),
+        ImageState::Ready(tex) => widgets::paint_blended(painter, rect, tex, visual.previous.as_ref(), visual.blend, visual.pose, visual.mirror),
         // No image yet: show the mascot so the window is never mysteriously empty.
         _ => widgets::sprout_icon(painter, rect.center(), rect.width().min(rect.height()) * 0.8, talking),
     }

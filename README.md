@@ -1,12 +1,10 @@
 # Rustyvtuber
 
-<p align="center"><img src="assets/icons/logo.png" width="160" alt="Rustyvtuber logo"></p>
-
 A cute, native PNGTuber app written in Rust (eframe/egui + wgpu, cpal for audio).
 Load a transparent Idle PNG and a Talking PNG, pick your microphone, and the
 avatar switches when you speak.
 
-**Status: Milestone 0.4.** Expressions, hotkeys, the priority system, the floating OBS avatar window, smoother audio and profile tools are in. Nothing has been run on a real desktop by the author yet.
+**Status: Milestone 0.5.** Expressions, hotkeys, the priority system, the floating OBS avatar window, smoother audio and profile tools are in. Nothing has been run on a real desktop by the author yet.
 
 ## Install (Windows)
 Every push to `main` builds a Windows installer in GitHub Actions: open the repo's **Actions** tab, pick the latest "Build" run, and download the **Rustyvtuber-windows** artifact (needs a GitHub login). It contains `Rustyvtuber-Setup-<version>.exe` (installs for the current user, no admin needed) and a portable `.zip`. Pushing a tag like `v0.4.0` also attaches them to a GitHub Release. The installer is not code-signed, so Windows SmartScreen may warn ("More info" > "Run anyway").
@@ -72,6 +70,12 @@ The Settings page shows these notes for the platform you're actually on.
 - If the microphone is unplugged, the app keeps retrying every few seconds and reconnects by itself.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
+
+## 0.5 additions
+- **Motion** (per character, in Studio > Character): voice-driven *Bounce* (louder = higher hop), idle *Breathing*, and *Mirror image*. All off by default.
+- **While held** hotkeys: an expression is active only while you hold the keys (or keep the old Toggle behaviour). Needs key-release events, which work on Windows and X11.
+- **Drag and drop**: click an expression card, then drop a PNG file anywhere on the window to set it.
+- Hotkey presses are de-duplicated against key-repeat and the in-window listener.
 
 ## Known limitations
 - Hotkeys use Ctrl/Shift/Alt only (no Windows/Super key).

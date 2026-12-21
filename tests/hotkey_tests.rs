@@ -1,7 +1,7 @@
 use rustyvtuber::input::{Action, Binding, Shortcut, code_for, find_conflict};
 
 fn binding(action: Action, sc: Shortcut) -> Binding {
-    Binding { action, shortcut: sc, duration_secs: None }
+    Binding { action, shortcut: sc, duration_secs: None, mode: Default::default() }
 }
 
 #[test]

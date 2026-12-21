@@ -152,3 +152,44 @@ fn appearance_values_are_clamped() {
     let a = Settings::load_from(&path).settings.appearance;
     assert_eq!((a.transition_ms, a.ui_scale), (1000, 1.6));
 }
+
+#[test]
+fn motion_is_off_by_default_and_hops_with_the_voice() {
+    use rustyvtuber::avatar::animation::{Motion, MotionRunner};
+    let mut r = MotionRunner::default();
+    let off = Motion::default();
+    let p = r.update(0.016, 1.0, 0.0, &off);
+    assert_eq!((p.dy, p.headroom), (0.0, 0.0));
+
+    let on = Motion { bounce: 1.0, breathing: 0.0, mirror: false };
+    let mut r = MotionRunner::default();
+    let mut last = 0.0;
+    for _ in 0..30 {
+        last = r.update(0.016, 1.0, 0.0, &on).dy;
+    }
+    assert!(last < -0.05 && last >= -0.10, "hops up, bounded: {last}");
+    // Falls back down when the voice stops.
+    for _ in 0..120 {
+        last = r.update(0.016, 0.0, 0.0, &on).dy;
+    }
+    assert!(last > -0.001);
+    assert!(r.is_settled());
+}
+
+#[test]
+fn breathing_scale_stays_in_a_small_range() {
+    use rustyvtuber::avatar::animation::{Motion, MotionRunner};
+    let m = Motion { bounce: 0.0, breathing: 1.0, mirror: false };
+    let mut r = MotionRunner::default();
+    for i in 0..200 {
+        let s = r.update(0.016, 0.0, i as f32 * 0.05, &m).scale;
+        assert!((1.0..=1.03).contains(&s), "{s}");
+    }
+}
+
+#[test]
+fn old_bindings_without_a_mode_default_to_toggle() {
+    use rustyvtuber::input::{Binding, HotkeyMode};
+    let b: Binding = serde_json::from_str(r#"{"action":"Auto","shortcut":{"ctrl":false,"shift":false,"alt":false,"key":"F1"}}"#).unwrap();
+    assert_eq!(b.mode, HotkeyMode::Toggle);
+}

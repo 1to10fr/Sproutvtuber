@@ -4,7 +4,7 @@ use egui::{Event, RichText, Ui};
 
 use super::theme::*;
 use super::widgets;
-use crate::input::{Action, Shortcut};
+use crate::input::{Action, HotkeyMode, Shortcut};
 use crate::state::{AppState, NoticeLevel};
 
 pub fn show(ui: &mut Ui, st: &mut AppState) {
@@ -20,13 +20,13 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
         } else {
             ui.label("Shortcuts work system-wide.");
         }
-        ui.label(muted("Pressing an expression's shortcut again goes back to automatic. \"Hold\" makes it return by itself after that many seconds (0 = stay until pressed again)."));
+        ui.label(muted("Toggle: press to switch on, press again to switch off, or set a number of seconds for it to revert by itself (0 = stay). While held: the expression is active only as long as you hold the keys."));
     });
 
     card(ui, |ui| {
         card_title(ui, "Expressions");
         let list = st.current_character().all_expressions();
-        egui::Grid::new("hk_expr").num_columns(4).spacing([14.0, 10.0]).show(ui, |ui| {
+        egui::Grid::new("hk_expr").num_columns(3).spacing([14.0, 10.0]).show(ui, |ui| {
             for e in list {
                 let action = Action::SetExpression(e.key());
                 let label = st.current_character().label(&e);
@@ -74,11 +74,20 @@ fn row(ui: &mut Ui, st: &mut AppState, label: &str, action: Action, with_hold: b
     });
     if with_hold {
         if let Some((_, hold)) = current {
-            let mut secs = hold.unwrap_or(0.0);
+            let mode = st.binding_for(&action).map(|b| b.mode).unwrap_or_default();
             ui.horizontal(|ui| {
-                ui.label(muted("Hold"));
-                if ui.add(egui::DragValue::new(&mut secs).range(0.0..=600.0).speed(0.1).suffix(" s")).changed() {
-                    st.set_hold_secs(&action, secs);
+                if widgets::chip(ui, "Toggle", mode == HotkeyMode::Toggle).clicked() {
+                    st.set_hotkey_mode(&action, HotkeyMode::Toggle);
+                }
+                if widgets::chip(ui, "While held", mode == HotkeyMode::Hold).clicked() {
+                    st.set_hotkey_mode(&action, HotkeyMode::Hold);
+                }
+                if mode == HotkeyMode::Toggle {
+                    let mut secs = hold.unwrap_or(0.0);
+                    ui.label(muted("revert after"));
+                    if ui.add(egui::DragValue::new(&mut secs).range(0.0..=600.0).speed(0.1).suffix(" s")).changed() {
+                        st.set_hold_secs(&action, secs);
+                    }
                 }
             });
         } else {

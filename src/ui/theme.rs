@@ -77,9 +77,14 @@ pub fn apply(ctx: &Context) {
 
 /// A rounded, softly shadowed panel. Fills the width it is given.
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    card_with_rect(ui, add).0
+}
+
+/// Like [`card`], also returning the screen rectangle the card occupies.
+pub fn card_with_rect<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> (R, egui::Rect) {
     const MARGIN: i8 = 16;
     let width = ui.available_width();
-    Frame::new()
+    let out = Frame::new()
         .fill(CARD)
         .stroke(Stroke::new(1.0, BORDER))
         .corner_radius(radius(20.0))
@@ -88,8 +93,8 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .show(ui, |ui| {
             ui.set_width(width - 2.0 * f32::from(MARGIN) - 2.0);
             add(ui)
-        })
-        .inner
+        });
+    (out.inner, out.response.rect)
 }
 
 pub fn card_title(ui: &mut Ui, text: &str) {
