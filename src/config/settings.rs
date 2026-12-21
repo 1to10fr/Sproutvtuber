@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::avatar::character::Character;
 use crate::input::Binding;
 
-pub const SETTINGS_VERSION: u32 = 4;
+pub const SETTINGS_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,7 +25,7 @@ pub struct AudioSettings {
 
 impl Default for AudioSettings {
     fn default() -> Self {
-        Self { device_id: None, threshold_db: -40.0, attack_ms: 40, release_ms: 350, capture_on_launch: true }
+        Self { device_id: None, threshold_db: -40.0, attack_ms: 40, release_ms: 250, capture_on_launch: true }
     }
 }
 
@@ -74,11 +74,13 @@ pub struct AppearanceSettings {
     pub transition_ms: u32,
     /// Interface zoom factor.
     pub ui_scale: f32,
+    /// Redraw cap while animating or listening. Lower is lighter on slow PCs.
+    pub max_fps: u32,
 }
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
-        Self { transition_ms: 120, ui_scale: 1.0 }
+        Self { transition_ms: 120, ui_scale: 1.0, max_fps: 30 }
     }
 }
 
@@ -118,6 +120,10 @@ pub struct LoadOutcome {
 impl Settings {
     /// Fix up anything out of range or inconsistent after loading.
     pub fn validate(&mut self) {
+        // v5: quicker end-of-speech default. Only touch values still at the old default.
+        if self.version < 5 && self.audio.release_ms == 350 {
+            self.audio.release_ms = 250;
+        }
         self.version = SETTINGS_VERSION;
         self.audio.threshold_db = self.audio.threshold_db.clamp(-60.0, -5.0);
         self.audio.attack_ms = self.audio.attack_ms.min(500);
@@ -134,6 +140,7 @@ impl Settings {
             b.duration_secs = b.duration_secs.filter(|d| *d > 0.0).map(|d| d.min(600.0));
         }
         self.appearance.transition_ms = self.appearance.transition_ms.min(1000);
+        self.appearance.max_fps = self.appearance.max_fps.clamp(10, 120);
         self.appearance.ui_scale =
             if self.appearance.ui_scale.is_finite() { self.appearance.ui_scale.clamp(0.8, 1.6) } else { 1.0 };
         let w = &mut self.avatar_window;

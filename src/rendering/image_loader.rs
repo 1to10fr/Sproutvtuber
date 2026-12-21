@@ -11,7 +11,7 @@ use anyhow::{Context, Result};
 use egui::{ColorImage, Context as EguiContext, TextureHandle, TextureOptions};
 
 /// Larger images are downscaled once on load to stay within GPU texture limits.
-const MAX_SIDE: u32 = 4096;
+const MAX_SIDE: u32 = 2048;
 
 pub fn load_color_image(path: &Path) -> Result<ColorImage> {
     let img = image::open(path).with_context(|| format!("couldn't open {}", path.display()))?;
@@ -40,6 +40,12 @@ pub struct TextureCache {
 
 impl TextureCache {
     pub fn get(&mut self, ctx: &EguiContext, path: &Path) -> Result<TextureHandle, String> {
+        if let Some(hit) = self.map.get(path) {
+            return match hit {
+                Entry::Ready(t) => Ok(t.clone()),
+                Entry::Failed(e) => Err(e.clone()),
+            };
+        }
         let entry = self.map.entry(path.to_path_buf()).or_insert_with(|| {
             match load_color_image(path) {
                 Ok(img) => Entry::Ready(ctx.load_texture(path.to_string_lossy(), img, TextureOptions::LINEAR)),

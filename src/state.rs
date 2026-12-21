@@ -105,6 +105,7 @@ pub struct AppState {
     pub drop_target: Expression,
     fade_start: Instant,
     reconnect_at: Option<Instant>,
+    reconnect_tries: u32,
     pub hotkeys: HotkeyService,
     /// Action whose shortcut is being recorded on the Hotkeys page.
     pub recording: Option<Action>,
@@ -141,6 +142,7 @@ impl AppState {
             drop_target: Expression::Idle,
             fade_start: Instant::now(),
             reconnect_at: None,
+            reconnect_tries: 0,
             hotkeys: HotkeyService::new(),
             recording: None,
             hotkey_errors: HashMap::new(),
@@ -182,7 +184,7 @@ impl AppState {
         let a = &self.settings.audio;
         GateConfig {
             open_threshold: db_to_linear(a.threshold_db),
-            close_ratio: 0.7,
+            close_ratio: 0.85,
             attack: a.attack_ms as f32 / 1000.0,
             release: a.release_ms as f32 / 1000.0,
         }
@@ -297,7 +299,7 @@ impl AppState {
         if progress >= 1.0 {
             self.visual.previous = None;
         } else {
-            ctx.request_repaint();
+            ctx.request_repaint_after(self.frame_interval());
         }
         let now = Instant::now();
         let dt = now.duration_since(self.last_frame).as_secs_f32().min(0.1);
@@ -307,7 +309,7 @@ impl AppState {
         self.visual.pose = self.motion.update(dt, level, self.started.elapsed().as_secs_f32(), &m);
         self.visual.mirror = m.mirror;
         if m.breathing > 0.0 || (m.bounce > 0.0 && !self.motion.is_settled()) {
-            ctx.request_repaint_after(Duration::from_millis(16));
+            ctx.request_repaint_after(self.frame_interval());
         }
         self.visual.shown = shown;
         self.visual.image = image;
@@ -328,9 +330,17 @@ impl AppState {
             self.notices.retain(|n| !n.text.starts_with("Microphone stopped"));
             self.notify(NoticeLevel::Info, "Microphone reconnected.");
         } else {
-            self.reconnect_at = Some(now + Duration::from_secs(3));
-            ctx.request_repaint_after(Duration::from_secs(3));
+            // Back off (3s, 6s, ... up to 15s) so a missing device isn't hammered.
+            self.reconnect_tries += 1;
+            let wait = Duration::from_secs((3 * self.reconnect_tries.min(5)) as u64);
+            self.reconnect_at = Some(now + wait);
+            ctx.request_repaint_after(wait);
         }
+    }
+
+    /// Time between redraws while something is animating or the mic is live.
+    fn frame_interval(&self) -> Duration {
+        Duration::from_secs_f32(1.0 / self.settings.appearance.max_fps.max(1) as f32)
     }
 
     pub fn duplicate_current_character(&mut self) {
@@ -591,6 +601,7 @@ impl AppState {
         if let Some(msg) = self.audio.take_error() {
             self.notify(NoticeLevel::Error, format!("{msg} Trying to reconnect..."));
             self.refresh_devices();
+            self.reconnect_tries = 0;
             self.reconnect_at = Some(Instant::now() + Duration::from_secs(3));
         }
         self.try_reconnect(ctx);
@@ -621,7 +632,7 @@ impl AppState {
             }
         }
         if self.audio.is_running() {
-            ctx.request_repaint_after(Duration::from_millis(16));
+            ctx.request_repaint_after(self.frame_interval());
         }
     }
 

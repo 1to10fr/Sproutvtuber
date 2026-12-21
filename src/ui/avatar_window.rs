@@ -29,7 +29,6 @@ pub fn show(ctx: &Context, st: &mut AppState) {
     let cfg = st.settings.avatar_window.clone();
     let caps = platform::capabilities();
     let visual = st.visual.clone();
-    let talking = st.audio.talking;
 
     let mut builder = ViewportBuilder::default()
         .with_title(WINDOW_TITLE)
@@ -60,7 +59,7 @@ pub fn show(ctx: &Context, st: &mut AppState) {
         Frame::new().fill(background_color(cfg.background)).show(ui, |ui| {
             let rect = ui.max_rect();
             let response = ui.interact(rect, ui.make_persistent_id("avatar_surface"), Sense::click_and_drag());
-            draw_avatar(ui, rect, &visual, talking);
+            draw_avatar(ui, rect, &visual);
             if cfg.borderless && !cfg.click_through {
                 move_and_resize(ui, rect);
             }
@@ -91,12 +90,12 @@ fn remember_geometry(st: &mut AppState, info: &egui::ViewportInfo) {
     }
 }
 
-fn draw_avatar(ui: &Ui, rect: Rect, visual: &Visual, talking: bool) {
+fn draw_avatar(ui: &Ui, rect: Rect, visual: &Visual) {
     let painter = ui.painter();
     match &visual.image {
         ImageState::Ready(tex) => widgets::paint_blended(painter, rect, tex, visual.previous.as_ref(), visual.blend, visual.pose, visual.mirror),
         // No image yet: show the mascot so the window is never mysteriously empty.
-        _ => widgets::sprout_icon(painter, rect.center(), rect.width().min(rect.height()) * 0.8, talking),
+        _ => widgets::logo_mark(painter, rect.center(), rect.width().min(rect.height()) * 0.8),
     }
 }
 
@@ -198,7 +197,7 @@ pub fn options_card(ui: &mut Ui, st: &mut AppState) {
         changed |= support_checkbox(ui, &mut w.always_on_top, "Always on top", caps.always_on_top);
         changed |= support_checkbox(ui, &mut w.click_through, "Click-through (mouse passes to windows behind)", caps.click_through);
         if w.click_through {
-            ui.label(RichText::new("While click-through is on you can't click the avatar window. Turn it off here, or use the Show/hide hotkey.").color(PEACH_DEEP));
+            ui.label(RichText::new("While click-through is on you can't click the avatar window. Turn it off here, or use the Show/hide hotkey.").color(WARN));
         }
         ui.horizontal(|ui| {
             ui.label("Size");

@@ -14,9 +14,9 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
     card(ui, |ui| {
         card_title(ui, "How it works");
         if let Some(e) = &st.hotkeys.init_error {
-            ui.label(RichText::new(e).color(PEACH_DEEP));
+            ui.label(RichText::new(e).color(WARN));
         } else if cfg!(target_os = "linux") && std::env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland") {
-            ui.label(RichText::new("You're on Wayland, which doesn't let apps listen for keys globally. Shortcuts will work while Rustyvtuber is the active window. On an X11 session they work everywhere.").color(PEACH_DEEP));
+            ui.label(RichText::new("You're on Wayland, which doesn't let apps listen for keys globally. Shortcuts will work while Rustyvtuber is the active window. On an X11 session they work everywhere.").color(WARN));
         } else {
             ui.label("Shortcuts work system-wide.");
         }
@@ -69,7 +69,7 @@ fn row(ui: &mut Ui, st: &mut AppState, label: &str, action: Action, with_hold: b
             st.clear_binding(&action);
         }
         if let Some(err) = st.hotkey_errors.get(&action) {
-            ui.label(RichText::new("!").strong().color(PEACH_DEEP)).on_hover_text(err);
+            ui.label(RichText::new("!").strong().color(WARN)).on_hover_text(err);
         }
     });
     if with_hold {

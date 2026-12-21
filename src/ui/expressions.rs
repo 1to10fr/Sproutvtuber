@@ -40,11 +40,11 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
                             if changed {
                                 st.mark_dirty();
                             }
-                            widgets::pill(ui, "Custom", MINT_SOFT, MINT_DEEP);
+                            widgets::pill(ui, "Custom", ACCENT_DIM, ACCENT_HI);
                         } else {
                             card_title(ui, expr.default_label());
                             if expr.is_required() {
-                                widgets::pill(ui, "Required", LAVENDER_SOFT, LAVENDER_DEEP);
+                                widgets::pill(ui, "Required", SUNKEN, HIGHLIGHT);
                             } else {
                                 widgets::pill(ui, "Optional", TRACK, MUTED);
                             }
@@ -63,7 +63,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
                             ui.label(muted(format!("{} x {} px", s[0], s[1])));
                         }
                         ImageState::Broken(m) => {
-                            ui.label(RichText::new(m).color(ROSE_DEEP));
+                            ui.label(RichText::new(m).color(ERR));
                         }
                     }
                     ui.horizontal(|ui| {
@@ -112,7 +112,7 @@ fn handle_drops(ui: &mut Ui, st: &mut AppState, rects: &[(Expression, egui::Rect
     let dragging = ctx.input(|i| !i.raw.hovered_files.is_empty());
     if let Some((_, r)) = rects.iter().find(|(e, _)| *e == st.drop_target) {
         let width = if dragging { 4.0 } else { 1.5 };
-        let color = if dragging { MINT_DEEP } else { LAVENDER };
+        let color = if dragging { ACCENT_HI } else { RAISED };
         ui.painter().rect_stroke(*r, radius(20.0), egui::Stroke::new(width, color), egui::StrokeKind::Outside);
     }
     let dropped: Vec<std::path::PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());

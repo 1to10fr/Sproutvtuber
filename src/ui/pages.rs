@@ -20,6 +20,16 @@ pub fn settings(ui: &mut Ui, st: &mut AppState) {
             ui.label("Interface size");
             changed |= ui.add(egui::Slider::new(&mut a.ui_scale, 0.8..=1.6).fixed_decimals(2)).changed();
         });
+        ui.horizontal(|ui| {
+            ui.label("Max refresh rate");
+            for fps in [15u32, 30, 60] {
+                if super::widgets::chip(ui, &format!("{fps} fps"), a.max_fps == fps).clicked() {
+                    a.max_fps = fps;
+                    changed = true;
+                }
+            }
+            ui.label(muted("Lower is lighter on slow PCs"));
+        });
         if changed {
             st.mark_dirty();
         }

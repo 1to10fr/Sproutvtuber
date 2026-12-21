@@ -37,7 +37,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
             st.select_device(c);
         }
         if st.devices.is_empty() {
-            ui.label(RichText::new("No microphones found. Plug one in and press Refresh.").color(PEACH_DEEP));
+            ui.label(RichText::new("No microphones found. Plug one in and press Refresh.").color(WARN));
         }
         ui.horizontal(|ui| {
             if st.audio.is_running() {
@@ -64,15 +64,15 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
             if !st.audio.is_running() {
                 widgets::pill(ui, "Microphone is off", TRACK, MUTED);
             } else if st.audio.talking {
-                widgets::pill(ui, "Talking detected", MINT, INK);
+                widgets::pill(ui, "Talking detected", ACCENT, ON_ACCENT);
             } else if st.audio.heard_voice {
-                widgets::pill(ui, "Heard you. All good!", MINT_SOFT, MINT_DEEP);
+                widgets::pill(ui, "Heard you. All good!", ACCENT_DIM, ACCENT_HI);
             } else {
-                widgets::pill(ui, "Listening...", LAVENDER_SOFT, LAVENDER_DEEP);
+                widgets::pill(ui, "Listening...", SUNKEN, HIGHLIGHT);
             }
         });
         if st.audio.stalled {
-            ui.label(RichText::new("No audio is arriving. Check the device or its OS privacy permission.").color(PEACH_DEEP));
+            ui.label(RichText::new("No audio is arriving. Check the device or its OS privacy permission.").color(WARN));
         }
     });
 

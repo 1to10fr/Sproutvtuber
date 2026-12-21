@@ -17,12 +17,13 @@ impl RustyApp {
 impl eframe::App for RustyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        ui::widgets::init_logo(&ctx);
         self.state.tick(&ctx);
         ui::show(ui, &mut self.state);
         ui::avatar_window::show(&ctx, &mut self.state);
     }
 
-    fn on_exit(&mut self) {
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.state.shutdown();
     }
 

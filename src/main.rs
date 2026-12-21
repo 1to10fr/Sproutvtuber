@@ -4,6 +4,16 @@
 use rustyvtuber::app::RustyApp;
 use tracing_subscriber::EnvFilter;
 
+#[cfg(feature = "wgpu")]
+fn renderer() -> eframe::Renderer {
+    eframe::Renderer::Wgpu
+}
+
+#[cfg(not(feature = "wgpu"))]
+fn renderer() -> eframe::Renderer {
+    eframe::Renderer::Glow
+}
+
 fn main() -> eframe::Result {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -17,8 +27,11 @@ fn main() -> eframe::Result {
             .with_title("Rustyvtuber")
             .with_icon(rustyvtuber::ui::app_icon())
             .with_inner_size([1120.0, 760.0])
-            .with_min_inner_size([920.0, 680.0]),
-        renderer: eframe::Renderer::Wgpu,
+            .with_min_inner_size([920.0, 680.0])
+            // The renderer picks one pixel format for every window, so the root must
+            // allow transparency for the floating avatar window to be see-through.
+            .with_transparent(true),
+        renderer: renderer(),
         ..Default::default()
     };
 

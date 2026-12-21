@@ -29,6 +29,8 @@ pub fn app_icon() -> std::sync::Arc<egui::IconData> {
 }
 
 pub fn show(ui: &mut Ui, st: &mut AppState) {
+    // Opaque backdrop: the window is created transparent (for the floating avatar window's sake).
+    ui.painter().rect_filled(ui.max_rect(), egui::CornerRadius::ZERO, BG);
     egui::Panel::left("nav")
         .exact_size(212.0)
         .resizable(false)
@@ -36,7 +38,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
         .show(ui, |ui| sidebar(ui, st));
 
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(CREAM).inner_margin(Margin::same(22)))
+        .frame(Frame::new().fill(BG).inner_margin(Margin::same(22)))
         .show(ui, |ui| {
             notices(ui, st);
             if st.page == Page::Studio {
@@ -57,7 +59,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
 fn sidebar(ui: &mut Ui, st: &mut AppState) {
     ui.horizontal(|ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover());
-        widgets::sprout_icon(ui.painter(), rect.center(), 34.0, false);
+        widgets::logo_mark(ui.painter(), rect.center(), 34.0);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.label(RichText::new("Rustyvtuber").strong().size(18.0));
@@ -66,7 +68,7 @@ fn sidebar(ui: &mut Ui, st: &mut AppState) {
     });
     ui.add_space(22.0);
 
-    let dots = [MINT_DEEP, LAVENDER_DEEP, PEACH_DEEP, MINT_DEEP, LAVENDER_DEEP, MUTED];
+    let dots = [ACCENT_HI, HIGHLIGHT, WARN, ACCENT_HI, HIGHLIGHT, MUTED];
     for (page, dot) in Page::ALL.into_iter().zip(dots) {
         let label = page.label();
         if widgets::nav_item(ui, label, dot, st.page == page).clicked() {
@@ -76,7 +78,7 @@ fn sidebar(ui: &mut Ui, st: &mut AppState) {
 
     ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
         let (text, color) = if st.audio.is_running() {
-            if st.audio.talking { ("Hearing you", MINT_DEEP) } else { ("Mic listening", LAVENDER_DEEP) }
+            if st.audio.talking { ("Hearing you", ACCENT_HI) } else { ("Mic listening", HIGHLIGHT) }
         } else {
             ("Mic is off", MUTED)
         };
@@ -92,9 +94,9 @@ fn notices(ui: &mut Ui, st: &mut AppState) {
     let mut dismiss = None;
     for (i, n) in st.notices.iter().enumerate() {
         let (fill, edge) = match n.level {
-            NoticeLevel::Info => (MINT_SOFT, MINT_DEEP),
-            NoticeLevel::Warning => (PEACH_SOFT, PEACH_DEEP),
-            NoticeLevel::Error => (ROSE_SOFT, ROSE_DEEP),
+            NoticeLevel::Info => (ACCENT_DIM, ACCENT_HI),
+            NoticeLevel::Warning => (WARN_SOFT, WARN),
+            NoticeLevel::Error => (ERR_SOFT, ERR),
         };
         Frame::new()
             .fill(fill)

@@ -130,6 +130,7 @@ impl AudioRuntime {
                     self.gate.update(rms, seconds);
                     self.meter.update(rms, seconds);
                 }
+                AudioEvent::Glitch => tracing::debug!("audio glitch ignored"),
                 AudioEvent::Error(msg) => {
                     tracing::warn!(%msg, "audio stream error");
                     self.pending_error = Some(format!("Microphone stopped: {msg}."));

@@ -71,6 +71,13 @@ The Settings page shows these notes for the platform you're actually on.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
 
+## 0.5.1 fixes (after first real-world testing)
+- Lighter renderer: now uses OpenGL (glow) by default instead of wgpu, with no soft shadows or per-frame decoration, and a refresh cap (15/30/60 fps, default 30). `cargo run --release --features wgpu` brings wgpu back.
+- Microphone: buffer underruns (common on slow PCs) no longer count as errors, so the "microphone stopped / reconnecting" loop is gone. Only real failures (unplugged, permission, stream lost) stop capture, and reconnecting backs off.
+- Talking now ends faster: release default 250 ms and a tighter end-of-speech level.
+- Floating window: the whole app now requests a transparent-capable window, which is what the OpenGL renderer needs for a see-through avatar window.
+- New black and orange look; your logo is the app, installer and window icon and is embedded in the .exe.
+
 ## 0.5 additions
 - **Motion** (per character, in Studio > Character): voice-driven *Bounce* (louder = higher hop), idle *Breathing*, and *Mirror image*. All off by default.
 - **While held** hotkeys: an expression is active only while you hold the keys (or keep the old Toggle behaviour). Needs key-release events, which work on Windows and X11.

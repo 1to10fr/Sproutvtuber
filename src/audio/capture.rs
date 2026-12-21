@@ -111,11 +111,20 @@ where
                 let _ = tx.try_send(AudioEvent::Level { rms, seconds });
             },
             move |err| {
-                let _ = err_tx.try_send(AudioEvent::Error(friendly_error(&err)));
+                let event = if is_fatal(err.kind()) { AudioEvent::Error(friendly_error(&err)) } else { AudioEvent::Glitch };
+                let _ = err_tx.try_send(event);
             },
             None,
         )
         .map_err(|e| anyhow::anyhow!(friendly_error(&e)))
+}
+
+/// Only these mean the stream is really gone. Underruns and the like are not fatal.
+pub fn is_fatal(kind: ErrorKind) -> bool {
+    matches!(
+        kind,
+        ErrorKind::DeviceNotAvailable | ErrorKind::StreamInvalidated | ErrorKind::HostUnavailable | ErrorKind::PermissionDenied
+    )
 }
 
 /// Turn a CPAL error into something a streamer can act on.
@@ -125,6 +134,7 @@ pub fn friendly_error(err: &cpal::Error) -> String {
         ErrorKind::DeviceNotAvailable => "the microphone was disconnected or isn't available".into(),
         ErrorKind::DeviceBusy => "the microphone is busy. Another app may be using it exclusively".into(),
         ErrorKind::HostUnavailable => "the audio system isn't running (on Linux: is PipeWire/PulseAudio/ALSA available?)".into(),
+        ErrorKind::StreamInvalidated => "the audio stream was interrupted".into(),
         ErrorKind::UnsupportedConfig => "this microphone's audio format isn't supported".into(),
         _ => format!("audio error: {err}"),
     }

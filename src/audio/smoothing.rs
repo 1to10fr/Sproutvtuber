@@ -17,7 +17,7 @@ pub struct GateConfig {
 
 impl Default for GateConfig {
     fn default() -> Self {
-        Self { open_threshold: 0.01, close_ratio: 0.7, attack: 0.04, release: 0.35 }
+        Self { open_threshold: 0.01, close_ratio: 0.85, attack: 0.04, release: 0.25 }
     }
 }
 

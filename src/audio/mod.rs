@@ -12,4 +12,6 @@ pub enum AudioEvent {
     Level { rms: f32, seconds: f32 },
     /// The stream reported an error (for example the device was unplugged).
     Error(String),
+    /// A harmless hiccup (for example a buffer underrun on a busy PC). Never stops capture.
+    Glitch,
 }

@@ -41,7 +41,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
             .add(egui::TextEdit::multiline(&mut c.description).desired_rows(3).desired_width(f32::INFINITY))
             .changed();
         if c.name.trim().is_empty() {
-            ui.label(RichText::new("A name helps you tell characters apart.").color(PEACH_DEEP));
+            ui.label(RichText::new("A name helps you tell characters apart.").color(WARN));
         }
         if changed {
             st.mark_dirty();

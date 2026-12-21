@@ -97,7 +97,7 @@ fn missing_fields_and_bad_values_are_repaired() {
     std::fs::write(&path, r#"{"audio":{"threshold_db":999.0},"current_character":"gone"}"#).unwrap();
     let s = Settings::load_from(&path).settings;
     assert_eq!(s.audio.threshold_db, -5.0);
-    assert_eq!(s.audio.release_ms, 350);
+    assert_eq!(s.audio.release_ms, 250);
     assert_eq!(s.current_character, s.characters[0].id);
 }
 

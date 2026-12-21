@@ -31,15 +31,15 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
                 let (t, f, c) = if !st.audio.is_running() {
                     ("Mic off", TRACK, MUTED)
                 } else if talking {
-                    ("Talking", MINT, INK)
+                    ("Talking", ACCENT, ON_ACCENT)
                 } else {
-                    ("Quiet", LAVENDER_SOFT, LAVENDER_DEEP)
+                    ("Quiet", SUNKEN, HIGHLIGHT)
                 };
                 widgets::pill(ui, t, f, c);
                 if let Some(left) = st.mode.remaining(std::time::Instant::now()) {
-                    widgets::pill(ui, &format!("Holding {}s", left.as_secs() + 1), PEACH_SOFT, PEACH_DEEP);
+                    widgets::pill(ui, &format!("Holding {}s", left.as_secs() + 1), WARN_SOFT, WARN);
                 }
-                widgets::pill(ui, &st.current_character().label(&shown), LAVENDER_SOFT, LAVENDER_DEEP);
+                widgets::pill(ui, &st.current_character().label(&shown), SUNKEN, HIGHLIGHT);
             });
         });
         let stage_h = (avail_h - 240.0).max(220.0);
@@ -48,9 +48,8 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
                 ui,
                 vec2(ui.available_width(), stage_h),
                 Stage::Image { tex, prev: previous.as_ref(), blend, pose, mirror },
-                talking,
             ),
-            _ => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Placeholder, talking),
+            _ => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Placeholder),
         }
         match &image {
             ImageState::Unassigned => {
@@ -62,7 +61,7 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
                 });
             }
             ImageState::Broken(msg) => {
-                ui.label(RichText::new(msg).color(ROSE_DEEP));
+                ui.label(RichText::new(msg).color(ERR));
             }
             ImageState::Ready(_) if fell_back => {
                 ui.label(muted("No usable Talking image, so Idle stays on screen."));
@@ -109,7 +108,7 @@ fn side_cards_inner(ui: &mut Ui, st: &mut AppState) {
         let device = st.audio.device_name().unwrap_or("No microphone running").to_owned();
         ui.label(RichText::new(device).strong());
         if st.audio.stalled {
-            ui.label(RichText::new("No audio is arriving from this microphone.").color(PEACH_DEEP));
+            ui.label(RichText::new("No audio is arriving from this microphone.").color(WARN));
         }
         ui.horizontal(|ui| {
             if st.audio.is_running() {
