@@ -75,7 +75,7 @@ The Settings page shows these notes for the platform you're actually on.
 - Lighter renderer: now uses OpenGL (glow) by default instead of wgpu, with no soft shadows or per-frame decoration, and a refresh cap (15/30/60 fps, default 30). `cargo run --release --features wgpu` brings wgpu back.
 - Microphone: buffer underruns (common on slow PCs) no longer count as errors, so the "microphone stopped / reconnecting" loop is gone. Only real failures (unplugged, permission, stream lost) stop capture, and reconnecting backs off.
 - Talking now ends faster: release default 250 ms and a tighter end-of-speech level.
-- Floating window: the whole app now requests a transparent-capable window, which is what the OpenGL renderer needs for a see-through avatar window.
+- Floating window: on Linux the whole app requests a transparent-capable window (the GL pixel format is shared). On Windows only the avatar window is transparent; making the main window transparent corrupted it on a real Windows PC (0.5.1), so 0.5.2 reverted that.
 - New black and orange look; your logo is the app, installer and window icon and is embedded in the .exe.
 
 ## 0.5 additions

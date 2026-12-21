@@ -28,9 +28,10 @@ fn main() -> eframe::Result {
             .with_icon(rustyvtuber::ui::app_icon())
             .with_inner_size([1120.0, 760.0])
             .with_min_inner_size([920.0, 680.0])
-            // The renderer picks one pixel format for every window, so the root must
-            // allow transparency for the floating avatar window to be see-through.
-            .with_transparent(true),
+            // Windows can make just the floating avatar window transparent, and a transparent
+            // main window renders garbage on some drivers, so keep it opaque there. Elsewhere
+            // the GL pixel format is shared by all windows and the root must allow alpha.
+            .with_transparent(cfg!(not(target_os = "windows"))),
         renderer: renderer(),
         ..Default::default()
     };
