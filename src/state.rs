@@ -11,10 +11,10 @@ use crate::audio::capture::{InputDeviceInfo, list_input_devices};
 use crate::audio::detector::db_to_linear;
 use crate::audio::engine::AudioRuntime;
 use crate::audio::smoothing::GateConfig;
-use crate::avatar::animation::{MotionRunner, Pose, ease, fade_progress};
+use crate::avatar::animation::{Blinker, MotionRunner, Pose, ease, fade_progress};
 use crate::avatar::character::Character;
 use crate::avatar::expression::{ControlMode, Expression};
-use crate::config::{Settings, paths};
+use crate::config::{Settings, bundle, paths};
 use crate::input::hotkeys::HotkeyService;
 use crate::input::{Action, Binding, HotkeyMode, Shortcut, find_conflict};
 use crate::rendering::image_loader::{TextureCache, load_color_image};
@@ -78,10 +78,15 @@ pub struct Visual {
     pub mirror: bool,
 }
 
+enum PendingKind {
+    Image { character_id: String, key: String },
+    Export { character_id: String },
+    ImportCharacter,
+}
+
 struct PendingImport {
     rx: Receiver<Option<PathBuf>>,
-    character_id: String,
-    expression: Expression,
+    kind: PendingKind,
 }
 
 pub struct AppState {
@@ -97,6 +102,8 @@ pub struct AppState {
     pub confirm_delete: Option<String>,
     pub visual: Visual,
     shown_texture: Option<egui::TextureId>,
+    blinker: Blinker,
+    was_blinking: bool,
     motion: MotionRunner,
     last_frame: Instant,
     started: Instant,
@@ -135,6 +142,8 @@ impl AppState {
             confirm_delete: None,
             visual: Visual { shown: Expression::Idle, image: ImageState::Unassigned, fell_back: false, previous: None, blend: 1.0, pose: Pose::default(), mirror: false },
             shown_texture: None,
+            blinker: Blinker::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(7)),
+            was_blinking: false,
             motion: MotionRunner::default(),
             last_frame: Instant::now(),
             started: Instant::now(),
@@ -260,7 +269,11 @@ impl AppState {
     }
 
     pub fn texture_for(&mut self, ctx: &Context, expr: &Expression) -> ImageState {
-        let Some(rel) = self.current_character().image_path(&expr.key()).map(str::to_owned) else {
+        self.texture_for_key(ctx, &expr.key())
+    }
+
+    pub fn texture_for_key(&mut self, ctx: &Context, key: &str) -> ImageState {
+        let Some(rel) = self.current_character().image_path(key).map(str::to_owned) else {
             return ImageState::Unassigned;
         };
         let path = paths::resolve(&self.app_dir, &rel);
@@ -283,14 +296,17 @@ impl AppState {
 
     /// Decide what to draw and advance the cross-fade. Runs once per frame for all windows.
     fn update_visual(&mut self, ctx: &Context) {
-        let (shown, image, fell_back) = self.stage_image(ctx);
+        let (shown, mut image, fell_back) = self.stage_image(ctx);
+        let blinking = self.apply_blink(ctx, &shown, fell_back, &mut image);
         let new_tex = if let ImageState::Ready(t) = &image { Some(t.id()) } else { None };
         if new_tex != self.shown_texture {
+            let instant = blinking != self.was_blinking;
             self.visual.previous = match (&self.visual.image, new_tex) {
-                (ImageState::Ready(old), Some(_)) => Some(old.clone()),
+                (ImageState::Ready(old), Some(_)) if !instant => Some(old.clone()),
                 _ => None,
             };
-            self.fade_start = Instant::now();
+            // Blinks snap; expression changes cross-fade.
+            self.fade_start = if instant { Instant::now() - Duration::from_secs(10) } else { Instant::now() };
             self.shown_texture = new_tex;
         }
         let total = Duration::from_millis(u64::from(self.settings.appearance.transition_ms));
@@ -314,6 +330,31 @@ impl AppState {
         self.visual.shown = shown;
         self.visual.image = image;
         self.visual.fell_back = fell_back;
+    }
+
+    /// Swap in the blink frame when it's time. Returns whether a blink is showing.
+    fn apply_blink(&mut self, ctx: &Context, shown: &Expression, fell_back: bool, image: &mut ImageState) -> bool {
+        let key = match shown {
+            Expression::Idle => "idle_blink",
+            Expression::Talking => "talking_blink",
+            _ => "",
+        };
+        let cfg = self.current_character().blink.clone();
+        let usable = !key.is_empty() && !fell_back && cfg.enabled && matches!(image, ImageState::Ready(_));
+        let blink_tex = if usable { self.texture_for_key(ctx, key) } else { ImageState::Unassigned };
+        let mut blinking = false;
+        if let ImageState::Ready(t) = blink_tex {
+            let now = self.started.elapsed().as_secs_f64();
+            blinking = self.blinker.update(now, &cfg);
+            if let Some(wait) = self.blinker.next_change(now, &cfg) {
+                ctx.request_repaint_after(Duration::from_secs_f64(wait).max(self.frame_interval()));
+            }
+            if blinking {
+                *image = ImageState::Ready(t);
+            }
+        }
+        self.was_blinking = blinking;
+        blinking
     }
 
     /// After the microphone drops out, keep trying the same device every few seconds.
@@ -368,21 +409,50 @@ impl AppState {
 
     /// Open a file picker on a helper thread so the UI never freezes.
     pub fn begin_import(&mut self, ctx: &Context, expression: Expression) {
+        self.begin_import_key(ctx, expression.key());
+    }
+
+    pub fn begin_import_key(&mut self, ctx: &Context, key: String) {
+        let character_id = self.current_character().id.clone();
+        self.spawn_dialog(ctx, PendingKind::Image { character_id, key }, || {
+            rfd::FileDialog::new().set_title("Choose a transparent PNG").add_filter("PNG image", &["png"]).pick_file()
+        });
+    }
+
+    pub fn begin_export(&mut self, ctx: &Context) {
+        let c = self.current_character();
+        let name: String = c.name.chars().filter(|ch| ch.is_alphanumeric() || *ch == ' ' || *ch == '-').collect();
+        let file = format!("{}.rustyvtuber", name.trim());
+        let kind = PendingKind::Export { character_id: c.id.clone() };
+        self.spawn_dialog(ctx, kind, move || {
+            rfd::FileDialog::new()
+                .set_title("Export character")
+                .set_file_name(file)
+                .add_filter("Rustyvtuber character", &["rustyvtuber"])
+                .save_file()
+        });
+    }
+
+    pub fn begin_import_character(&mut self, ctx: &Context) {
+        self.spawn_dialog(ctx, PendingKind::ImportCharacter, || {
+            rfd::FileDialog::new()
+                .set_title("Import character")
+                .add_filter("Rustyvtuber character", &["rustyvtuber"])
+                .pick_file()
+        });
+    }
+
+    fn spawn_dialog(&mut self, ctx: &Context, kind: PendingKind, dialog: impl FnOnce() -> Option<PathBuf> + Send + 'static) {
         if self.pending_import.is_some() {
             return;
         }
         let (tx, rx) = bounded(1);
         let ctx2 = ctx.clone();
         std::thread::spawn(move || {
-            let picked = rfd::FileDialog::new()
-                .set_title("Choose a transparent PNG")
-                .add_filter("PNG image", &["png"])
-                .pick_file();
-            let _ = tx.send(picked);
+            let _ = tx.send(dialog());
             ctx2.request_repaint();
         });
-        self.pending_import =
-            Some(PendingImport { rx, character_id: self.current_character().id.clone(), expression });
+        self.pending_import = Some(PendingImport { rx, kind });
     }
 
     fn poll_import(&mut self) {
@@ -392,22 +462,53 @@ impl AppState {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => None,
         };
-        let (character_id, expression) = (p.character_id.clone(), p.expression.clone());
-        self.pending_import = None;
-        if let Some(src) = result {
-            self.finish_import(&character_id, expression, &src);
+        let Some(PendingImport { kind, .. }) = self.pending_import.take() else { return };
+        let Some(path) = result else { return };
+        match kind {
+            PendingKind::Image { character_id, key } => self.finish_import(&character_id, &key, &path),
+            PendingKind::Export { character_id } => self.finish_export(&character_id, path),
+            PendingKind::ImportCharacter => self.finish_import_character(&path),
         }
     }
 
-    fn finish_import(&mut self, character_id: &str, expression: Expression, src: &std::path::Path) {
+    fn finish_export(&mut self, character_id: &str, mut dest: PathBuf) {
+        if dest.extension().is_none() {
+            dest.set_extension("rustyvtuber");
+        }
+        let Some(c) = self.settings.characters.iter().find(|c| c.id == character_id).cloned() else { return };
+        match bundle::export_character(&self.app_dir, &c, &dest) {
+            Ok(w) if w.is_empty() => self.notify(NoticeLevel::Info, format!("Exported to {}", dest.display())),
+            Ok(w) => self.notify(NoticeLevel::Warning, format!("Exported with warnings: {}", w.join("; "))),
+            Err(e) => self.notify(NoticeLevel::Error, format!("Couldn't export: {e:#}")),
+        }
+    }
+
+    fn finish_import_character(&mut self, src: &std::path::Path) {
+        match bundle::import_character(&self.app_dir, src) {
+            Ok((c, warnings)) => {
+                let id = c.id.clone();
+                self.settings.characters.push(c);
+                self.select_character(&id);
+                self.mark_dirty();
+                if warnings.is_empty() {
+                    self.notify(NoticeLevel::Info, "Character imported.");
+                } else {
+                    self.notify(NoticeLevel::Warning, format!("Imported with warnings: {}", warnings.join("; ")));
+                }
+            }
+            Err(e) => self.notify(NoticeLevel::Error, format!("Couldn't import that file: {e:#}")),
+        }
+    }
+
+    fn finish_import(&mut self, character_id: &str, key: &str, src: &std::path::Path) {
         if let Err(e) = load_color_image(src) {
             self.notify(NoticeLevel::Error, format!("That file isn't a usable PNG: {e:#}"));
             return;
         }
-        match paths::copy_into_library(&self.app_dir, character_id, &expression.key(), src) {
+        match paths::copy_into_library(&self.app_dir, character_id, key, src) {
             Ok(rel) => {
                 if let Some(c) = self.settings.characters.iter_mut().find(|c| c.id == character_id) {
-                    c.set_image(&expression.key(), rel);
+                    c.set_image(key, rel);
                 }
                 self.mark_dirty();
             }
@@ -490,7 +591,7 @@ impl AppState {
     /// Assign an image file (e.g. dropped onto the window) to an expression of the current character.
     pub fn import_path(&mut self, expression: Expression, path: &std::path::Path) {
         let id = self.current_character().id.clone();
-        self.finish_import(&id, expression, path);
+        self.finish_import(&id, &expression.key(), path);
     }
 
     pub fn set_hold_secs(&mut self, action: &Action, secs: f32) {

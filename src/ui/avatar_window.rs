@@ -1,7 +1,7 @@
 //! The floating avatar window (a second OS window) and its options card.
 
 use egui::viewport::{ResizeDirection, ViewportBuilder, ViewportCommand, WindowLevel};
-use egui::{Color32, Context, CursorIcon, Frame, Pos2, Rect, RichText, Sense, Ui, ViewportId};
+use egui::{Color32, Context, CornerRadius, CursorIcon, Pos2, Rect, RichText, Sense, Ui, ViewportId};
 
 use super::theme::*;
 use super::widgets;
@@ -15,6 +15,7 @@ const WINDOW_TITLE: &str = "Rustyvtuber Avatar";
 fn background_color(bg: AvatarBackground) -> Color32 {
     match bg {
         AvatarBackground::Transparent => Color32::TRANSPARENT,
+        AvatarBackground::Black => Color32::BLACK,
         AvatarBackground::Green => Color32::from_rgb(0, 255, 0),
         AvatarBackground::Magenta => Color32::from_rgb(255, 0, 255),
         AvatarBackground::Blue => Color32::from_rgb(0, 0, 255),
@@ -56,15 +57,16 @@ pub fn show(ctx: &Context, st: &mut AppState) {
         }
         remember_geometry(st, &info);
 
-        Frame::new().fill(background_color(cfg.background)).show(ui, |ui| {
+        {
             let rect = ui.max_rect();
+            ui.painter().rect_filled(rect, CornerRadius::ZERO, background_color(cfg.background));
             let response = ui.interact(rect, ui.make_persistent_id("avatar_surface"), Sense::click_and_drag());
             draw_avatar(ui, rect, &visual);
             if cfg.borderless && !cfg.click_through {
                 move_and_resize(ui, rect);
             }
             response.context_menu(|ui| context_menu(ui, st));
-        });
+        }
     });
 }
 
@@ -176,6 +178,7 @@ pub fn options_card(ui: &mut Ui, st: &mut AppState) {
             ui.label("Background");
             for (label, bg) in [
                 ("Transparent", AvatarBackground::Transparent),
+                ("Black", AvatarBackground::Black),
                 ("Green", AvatarBackground::Green),
                 ("Magenta", AvatarBackground::Magenta),
                 ("Blue", AvatarBackground::Blue),

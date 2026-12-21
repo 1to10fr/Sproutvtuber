@@ -88,6 +88,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
         rects.push((expr.clone(), rect));
     }
     handle_drops(ui, st, &rects);
+    blink_card(ui, st, &ctx);
     if let Some(id) = delete_custom {
         // Leave a locked/temporary mode pointing at a deleted expression? Reset to Auto.
         if st.mode.manual_expression() == Some(&Expression::Custom(id.clone())) {
@@ -120,4 +121,53 @@ fn handle_drops(ui: &mut Ui, st: &mut AppState, rects: &[(Expression, egui::Rect
         let target = if rects.iter().any(|(e, _)| *e == st.drop_target) { st.drop_target.clone() } else { Expression::Idle };
         st.import_path(target, path);
     }
+}
+
+/// Optional "eyes closed" frames for Idle and Talking, shown now and then.
+fn blink_card(ui: &mut Ui, st: &mut AppState, ctx: &egui::Context) {
+    card(ui, |ui| {
+        card_title(ui, "Blinking");
+        ui.label(muted("Add an eyes-closed version of Idle and/or Talking and the avatar blinks on its own."));
+        let mut changed = false;
+        let b = &mut st.current_character_mut().blink;
+        changed |= ui.checkbox(&mut b.enabled, "Blink automatically").changed();
+        ui.horizontal(|ui| {
+            ui.label("Every");
+            changed |= ui.add(egui::Slider::new(&mut b.min_secs, 0.5..=20.0).suffix(" s min")).changed();
+            changed |= ui.add(egui::Slider::new(&mut b.max_secs, 0.5..=30.0).suffix(" s max")).changed();
+        });
+        if b.max_secs < b.min_secs {
+            b.max_secs = b.min_secs;
+        }
+        ui.horizontal(|ui| {
+            ui.label("Eyes closed for");
+            changed |= ui.add(egui::Slider::new(&mut b.duration_ms, 40..=600).suffix(" ms")).changed();
+        });
+        if changed {
+            st.mark_dirty();
+        }
+        for (key, label) in [("idle_blink", "Idle, eyes closed"), ("talking_blink", "Talking, eyes closed")] {
+            let state = st.texture_for_key(ctx, key);
+            ui.horizontal(|ui| {
+                widgets::thumbnail(ui, if let ImageState::Ready(t) = &state { Some(t) } else { None }, 56.0);
+                ui.vertical(|ui| {
+                    ui.label(label);
+                    if let ImageState::Broken(m) = &state {
+                        ui.label(RichText::new(m).color(ERR));
+                    }
+                    ui.horizontal(|ui| {
+                        let assigned = !matches!(state, ImageState::Unassigned);
+                        let text = if assigned { "Replace image" } else { "Choose image" };
+                        if ui.add_enabled(!st.import_pending(), primary(text)).clicked() {
+                            st.begin_import_key(ctx, key.to_owned());
+                        }
+                        if assigned && ui.button("Remove image").clicked() {
+                            st.current_character_mut().clear_image(key);
+                            st.mark_dirty();
+                        }
+                    });
+                });
+            });
+        }
+    });
 }

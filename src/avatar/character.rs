@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use super::animation::Motion;
+use super::animation::{Blink, Motion};
 use super::expression::Expression;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -24,6 +24,7 @@ pub struct Character {
     pub expressions: BTreeMap<String, String>,
     pub custom_expressions: Vec<CustomExpression>,
     pub motion: Motion,
+    pub blink: Blink,
 }
 
 impl Default for Character {
@@ -41,6 +42,7 @@ impl Character {
             expressions: BTreeMap::new(),
             custom_expressions: Vec::new(),
             motion: Motion::default(),
+            blink: Blink::default(),
         }
     }
 

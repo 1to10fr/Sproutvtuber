@@ -76,6 +76,7 @@ impl RendererChoice {
 pub enum AvatarBackground {
     #[default]
     Transparent,
+    Black,
     /// Solid colours for OBS Chroma Key when transparent capture doesn't work.
     Green,
     Magenta,

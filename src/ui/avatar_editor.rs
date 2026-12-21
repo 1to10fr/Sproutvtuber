@@ -59,6 +59,14 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
             if ui.add(primary("Edit images")).clicked() {
                 st.page = Page::Expressions;
             }
+            let busy = st.import_pending();
+            let ctx = ui.ctx().clone();
+            if ui.add_enabled(!busy, egui::Button::new("Export...")).on_hover_text("Save this character and its images as one .rustyvtuber file").clicked() {
+                st.begin_export(&ctx);
+            }
+            if ui.add_enabled(!busy, egui::Button::new("Import...")).on_hover_text("Add a character from a .rustyvtuber file").clicked() {
+                st.begin_import_character(&ctx);
+            }
             let id = st.current_character().id.clone();
             if st.settings.characters.len() > 1 {
                 if st.confirm_delete.as_deref() == Some(id.as_str()) {

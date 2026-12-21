@@ -71,6 +71,16 @@ The Settings page shows these notes for the platform you're actually on.
 - Characters can be duplicated and reordered; "Reload images" re-reads image files you moved back.
 - App icon, and an interface-size setting.
 
+## 0.6.0
+
+- **Fix:** the avatar window's Green / Magenta / Blue background now actually fills (plus a new Black option).
+  Under the standard graphics mode the avatar window has no transparency, so use Green plus an OBS
+  *Chroma Key* filter, or the "transparent avatar test" shortcut.
+- **Blinking:** add "Idle, eyes closed" / "Talking, eyes closed" images (Expressions page) and the avatar blinks
+  at random intervals. Interval and blink length are adjustable per character.
+- **Export / import characters:** Characters page -> Export... saves one `.rustyvtuber` file (images included);
+  Import... adds it as a new character without touching existing ones.
+
 ## Graphics modes (0.5.3)
 Both renderers are built in. Pick one in Settings > Graphics (restart to apply), with `--renderer wgpu|wgpu-transparent|glow`, or with the `RUSTYVTUBER_RENDERER` variable. The Windows installer adds Start Menu shortcuts for each. Standard (wgpu, opaque main window) is the default because it is the one known to draw the main window correctly on the author's tester's PC; OpenGL makes the avatar window transparent there but corrupted the main window.
 
