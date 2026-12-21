@@ -118,3 +118,37 @@ fn avatar_window_defaults_survive_old_files_and_bad_values_are_fixed() {
     assert_eq!(w.position, None);
     assert_eq!(w.background, AvatarBackground::Green);
 }
+
+#[test]
+fn fade_progress_and_easing() {
+    use rustyvtuber::avatar::animation::{ease, fade_progress};
+    assert_eq!(fade_progress(Duration::from_millis(50), Duration::ZERO), 1.0);
+    assert_eq!(fade_progress(Duration::from_millis(50), Duration::from_millis(100)), 0.5);
+    assert_eq!(fade_progress(Duration::from_millis(500), Duration::from_millis(100)), 1.0);
+    assert_eq!((ease(0.0), ease(1.0), ease(0.5)), (0.0, 1.0, 0.5));
+}
+
+#[test]
+fn characters_can_be_duplicated_and_reordered() {
+    let mut s = Settings::default();
+    let first = s.characters[0].id.clone();
+    s.characters[0].set_image("idle", "characters/a/idle.png".into());
+    let copy = s.duplicate_character(&first).unwrap();
+    assert_eq!(s.characters.len(), 2);
+    assert_ne!(copy, first);
+    assert_eq!(s.characters[1].id, copy);
+    assert!(s.characters[1].name.ends_with("copy"));
+    assert_eq!(s.characters[1].image_path("idle"), Some("characters/a/idle.png"));
+    s.move_character(&copy, -1);
+    assert_eq!(s.characters[0].id, copy);
+    s.move_character(&copy, -1); // already first: no change
+    assert_eq!(s.characters[0].id, copy);
+}
+
+#[test]
+fn appearance_values_are_clamped() {
+    let path = temp_file("appearance");
+    std::fs::write(&path, r#"{"appearance":{"transition_ms":99999,"ui_scale":50.0}}"#).unwrap();
+    let a = Settings::load_from(&path).settings.appearance;
+    assert_eq!((a.transition_ms, a.ui_scale), (1000, 1.6));
+}

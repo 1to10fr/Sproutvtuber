@@ -56,6 +56,10 @@ impl TextureCache {
         }
     }
 
+    pub fn clear(&mut self) {
+        self.map.clear();
+    }
+
     /// Forget a cached result so the next `get` re-reads the file.
     pub fn forget(&mut self, path: &Path) {
         self.map.remove(path);

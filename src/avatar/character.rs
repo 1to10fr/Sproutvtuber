@@ -94,6 +94,9 @@ impl Character {
 }
 
 pub fn new_id() -> String {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    // The counter keeps ids unique even when two are made in the same millisecond.
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
     let ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    format!("c{ms:x}")
+    format!("c{ms:x}{:x}", COUNTER.fetch_add(1, Ordering::Relaxed))
 }

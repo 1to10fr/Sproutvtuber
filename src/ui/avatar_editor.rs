@@ -47,6 +47,15 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
             st.mark_dirty();
         }
         ui.horizontal(|ui| {
+            if ui.button("Duplicate").clicked() {
+                st.duplicate_current_character();
+            }
+            if ui.button("Move earlier").clicked() {
+                st.move_current_character(-1);
+            }
+            if ui.button("Move later").clicked() {
+                st.move_current_character(1);
+            }
             if ui.add(primary("Edit images")).clicked() {
                 st.page = Page::Expressions;
             }

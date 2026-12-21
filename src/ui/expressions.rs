@@ -12,6 +12,9 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
     page_title(ui, "Expressions", &format!("Images for {name}. Every expression except Idle is optional."));
     let ctx = ui.ctx().clone();
 
+    if ui.button("Reload images").on_hover_text("Re-read image files, e.g. after moving them back").clicked() {
+        st.reload_images();
+    }
     if ui.add(primary("Add custom expression")).clicked() {
         let n = st.current_character().custom_expressions.len() + 1;
         st.current_character_mut().add_custom(&format!("Custom {n}"));

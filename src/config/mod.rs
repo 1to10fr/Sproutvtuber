@@ -3,4 +3,4 @@
 pub mod paths;
 pub mod settings;
 
-pub use settings::{AudioSettings, AvatarBackground, AvatarWindowSettings, Settings};
+pub use settings::{AppearanceSettings, AudioSettings, AvatarBackground, AvatarWindowSettings, Settings};

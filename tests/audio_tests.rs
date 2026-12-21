@@ -63,3 +63,12 @@ fn hysteresis_keeps_talking_between_close_and_open_levels() {
         assert!(g.update(0.08, 0.01));
     }
 }
+
+#[test]
+fn suggested_threshold_sits_above_noise_and_stays_in_range() {
+    use rustyvtuber::audio::detector::suggest_threshold_db;
+    let quiet = suggest_threshold_db(db_to_linear(-55.0));
+    assert!((quiet - -45.0).abs() < 0.1);
+    assert_eq!(suggest_threshold_db(0.0), -50.0);
+    assert_eq!(suggest_threshold_db(1.0), -5.0);
+}

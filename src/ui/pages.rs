@@ -7,6 +7,23 @@ use crate::state::AppState;
 
 pub fn settings(ui: &mut Ui, st: &mut AppState) {
     page_title(ui, "Settings", "Avatar window options and where things are stored.");
+    card(ui, |ui| {
+        card_title(ui, "Appearance");
+        let a = &mut st.settings.appearance;
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            ui.label("Expression fade");
+            changed |= ui.add(egui::Slider::new(&mut a.transition_ms, 0..=500).suffix(" ms")).changed();
+            ui.label(muted("0 = instant"));
+        });
+        ui.horizontal(|ui| {
+            ui.label("Interface size");
+            changed |= ui.add(egui::Slider::new(&mut a.ui_scale, 0.8..=1.6).fixed_decimals(2)).changed();
+        });
+        if changed {
+            st.mark_dirty();
+        }
+    });
     super::avatar_window::options_card(ui, st);
     card(ui, |ui| {
         card_title(ui, "Data folder");

@@ -67,7 +67,8 @@ pub fn level_meter(ui: &mut Ui, level_db: f32, threshold_db: f32, talking: bool,
 }
 
 pub enum Stage<'a> {
-    Image(&'a TextureHandle),
+    /// `prev` is faded out underneath while `blend` runs from 0 to 1.
+    Image { tex: &'a TextureHandle, prev: Option<&'a TextureHandle>, blend: f32 },
     Placeholder,
 }
 
@@ -91,17 +92,26 @@ pub fn avatar_stage(ui: &mut Ui, size: Vec2, content: Stage<'_>, talking: bool) 
 
     let area = rect.shrink(16.0);
     match content {
-        Stage::Image(tex) => {
-            let ts = tex.resolution_vec2();
-            let scale = (area.width() / ts.x).min(area.height() / ts.y);
-            let img = Rect::from_center_size(area.center(), ts * scale);
-            p.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-        }
+        Stage::Image { tex, prev, blend } => paint_blended(&p, area, tex, prev, blend),
         Stage::Placeholder => {
             let s = area.width().min(area.height()).min(260.0);
             sprout_icon(&p, area.center(), s, talking);
         }
     }
+}
+
+/// Draw `tex` fitted into `area`, cross-fading over `prev` if there is one.
+pub fn paint_blended(p: &Painter, area: Rect, tex: &TextureHandle, prev: Option<&TextureHandle>, blend: f32) {
+    let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    let fit = |t: &TextureHandle| {
+        let ts = t.resolution_vec2();
+        Rect::from_center_size(area.center(), ts * (area.width() / ts.x).min(area.height() / ts.y))
+    };
+    if let Some(old) = prev {
+        p.image(old.id(), fit(old), uv, Color32::WHITE);
+    }
+    let alpha = if prev.is_some() { (blend.clamp(0.0, 1.0) * 255.0) as u8 } else { 255 };
+    p.image(tex.id(), fit(tex), uv, Color32::from_white_alpha(alpha));
 }
 
 /// Little round sprout mascot. Mouth opens while `talking`.

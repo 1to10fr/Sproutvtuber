@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::avatar::character::Character;
 use crate::input::Binding;
 
-pub const SETTINGS_VERSION: u32 = 3;
+pub const SETTINGS_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -69,6 +69,21 @@ impl Default for AvatarWindowSettings {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct AppearanceSettings {
+    /// Cross-fade between expression images; 0 switches instantly.
+    pub transition_ms: u32,
+    /// Interface zoom factor.
+    pub ui_scale: f32,
+}
+
+impl Default for AppearanceSettings {
+    fn default() -> Self {
+        Self { transition_ms: 120, ui_scale: 1.0 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub version: u32,
     pub audio: AudioSettings,
@@ -76,6 +91,7 @@ pub struct Settings {
     pub current_character: String,
     pub hotkeys: Vec<Binding>,
     pub avatar_window: AvatarWindowSettings,
+    pub appearance: AppearanceSettings,
 }
 
 impl Default for Settings {
@@ -88,6 +104,7 @@ impl Default for Settings {
             characters: vec![first],
             hotkeys: Vec::new(),
             avatar_window: AvatarWindowSettings::default(),
+            appearance: AppearanceSettings::default(),
         }
     }
 }
@@ -116,6 +133,9 @@ impl Settings {
         for b in &mut self.hotkeys {
             b.duration_secs = b.duration_secs.filter(|d| *d > 0.0).map(|d| d.min(600.0));
         }
+        self.appearance.transition_ms = self.appearance.transition_ms.min(1000);
+        self.appearance.ui_scale =
+            if self.appearance.ui_scale.is_finite() { self.appearance.ui_scale.clamp(0.8, 1.6) } else { 1.0 };
         let w = &mut self.avatar_window;
         w.size = w.size.map(|v| if v.is_finite() { v.clamp(120.0, 4000.0) } else { 400.0 });
         if w.position.is_some_and(|p| p.iter().any(|v| !v.is_finite() || v.abs() > 30000.0)) {
@@ -126,6 +146,26 @@ impl Settings {
         }
         if !self.characters.iter().any(|c| c.id == self.current_character) {
             self.current_character = self.characters[0].id.clone();
+        }
+    }
+
+    /// Copy a character (images are shared, never duplicated or moved). Returns the new id.
+    pub fn duplicate_character(&mut self, id: &str) -> Option<String> {
+        let idx = self.characters.iter().position(|c| c.id == id)?;
+        let mut copy = self.characters[idx].clone();
+        copy.id = crate::avatar::character::new_id();
+        copy.name = format!("{} copy", copy.name);
+        let new_id = copy.id.clone();
+        self.characters.insert(idx + 1, copy);
+        Some(new_id)
+    }
+
+    /// Move a character earlier (`-1`) or later (`1`) in the list.
+    pub fn move_character(&mut self, id: &str, delta: i32) {
+        let Some(i) = self.characters.iter().position(|c| c.id == id) else { return };
+        let j = i as i32 + delta;
+        if (0..self.characters.len() as i32).contains(&j) {
+            self.characters.swap(i, j as usize);
         }
     }
 

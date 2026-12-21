@@ -6,7 +6,7 @@ use super::theme::*;
 use super::widgets::{self, Stage};
 use crate::audio::detector::DB_FLOOR;
 use crate::avatar::expression::{ControlMode, Expression};
-use crate::state::{AppState, ImageState, Page};
+use crate::state::{AppState, ImageState, Page, Visual};
 
 pub fn show(ui: &mut Ui, st: &mut AppState) {
     page_title(ui, "Studio", "Talk and watch your avatar come to life.");
@@ -22,8 +22,7 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
 }
 
 fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
-    let ctx = ui.ctx().clone();
-    let (shown, image, fell_back) = st.stage_image(&ctx);
+    let Visual { shown, image, fell_back, previous, blend } = st.visual.clone();
     let talking = st.audio.talking;
     card(ui, |ui| {
         ui.horizontal(|ui| {
@@ -45,7 +44,12 @@ fn stage_card(ui: &mut Ui, st: &mut AppState, avail_h: f32) {
         });
         let stage_h = (avail_h - 240.0).max(220.0);
         match &image {
-            ImageState::Ready(tex) => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Image(tex), talking),
+            ImageState::Ready(tex) => widgets::avatar_stage(
+                ui,
+                vec2(ui.available_width(), stage_h),
+                Stage::Image { tex, prev: previous.as_ref(), blend },
+                talking,
+            ),
             _ => widgets::avatar_stage(ui, vec2(ui.available_width(), stage_h), Stage::Placeholder, talking),
         }
         match &image {

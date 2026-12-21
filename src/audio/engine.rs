@@ -7,7 +7,7 @@ use crossbeam_channel::{Receiver, bounded};
 
 use super::AudioEvent;
 use super::capture::AudioCapture;
-use super::detector::linear_to_db;
+use super::detector::{linear_to_db, suggest_threshold_db};
 use super::smoothing::{Envelope, GateConfig, VoiceGate};
 
 pub struct AudioRuntime {
@@ -18,6 +18,9 @@ pub struct AudioRuntime {
     last_poll: Instant,
     last_event: Instant,
     pending_error: Option<String>,
+    /// (started, loudest rms heard) while measuring background noise.
+    calibration: Option<(Instant, f32)>,
+    calibration_result: Option<f32>,
     /// Smoothed input level in dBFS for the meter.
     pub level_db: f32,
     pub talking: bool,
@@ -39,6 +42,8 @@ impl AudioRuntime {
             last_poll: now,
             last_event: now,
             pending_error: None,
+            calibration: None,
+            calibration_result: None,
             level_db: super::detector::DB_FLOOR,
             talking: false,
             heard_voice: false,
@@ -73,6 +78,7 @@ impl AudioRuntime {
     }
 
     pub fn stop(&mut self) {
+        self.calibration = None;
         self.capture = None; // dropping the stream stops the microphone
         self.gate.reset();
         self.meter.reset();
@@ -81,6 +87,25 @@ impl AudioRuntime {
         self.stalled = false;
         self.level_db = super::detector::DB_FLOOR;
     }
+
+    /// Measure background noise for a couple of seconds and suggest a threshold.
+    pub fn begin_calibration(&mut self) {
+        if self.is_running() {
+            self.calibration = Some((Instant::now(), 0.0));
+        }
+    }
+
+    /// 0..1 while calibrating.
+    pub fn calibration_progress(&self) -> Option<f32> {
+        self.calibration.map(|(t, _)| (t.elapsed().as_secs_f32() / Self::CALIBRATION_SECS).min(1.0))
+    }
+
+    /// The suggested threshold in dB once calibration has finished (returned once).
+    pub fn take_calibration_result(&mut self) -> Option<f32> {
+        self.calibration_result.take()
+    }
+
+    const CALIBRATION_SECS: f32 = 2.0;
 
     /// Take the latest stream error, if any (shown once to the user).
     pub fn take_error(&mut self) -> Option<String> {
@@ -99,6 +124,9 @@ impl AudioRuntime {
             match event {
                 AudioEvent::Level { rms, seconds } => {
                     got_event = true;
+                    if let Some((_, loudest)) = &mut self.calibration {
+                        *loudest = loudest.max(rms);
+                    }
                     self.gate.update(rms, seconds);
                     self.meter.update(rms, seconds);
                 }
@@ -123,6 +151,12 @@ impl AudioRuntime {
             }
         }
 
+        if let Some((started, loudest)) = self.calibration {
+            if started.elapsed().as_secs_f32() >= Self::CALIBRATION_SECS {
+                self.calibration = None;
+                self.calibration_result = Some(suggest_threshold_db(loudest));
+            }
+        }
         self.talking = self.gate.is_talking();
         self.heard_voice |= self.talking;
         self.level_db = linear_to_db(self.meter.value());

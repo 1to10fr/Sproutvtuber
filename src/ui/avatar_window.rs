@@ -1,13 +1,13 @@
 //! The floating avatar window (a second OS window) and its options card.
 
 use egui::viewport::{ResizeDirection, ViewportBuilder, ViewportCommand, WindowLevel};
-use egui::{Color32, Context, CursorIcon, Frame, Pos2, Rect, RichText, Sense, Ui, ViewportId, pos2};
+use egui::{Color32, Context, CursorIcon, Frame, Pos2, Rect, RichText, Sense, Ui, ViewportId};
 
 use super::theme::*;
 use super::widgets;
 use crate::config::AvatarBackground;
 use crate::platform::{self, Support};
-use crate::state::{AppState, ImageState};
+use crate::state::{AppState, ImageState, Visual};
 
 const EDGE: f32 = 8.0;
 const WINDOW_TITLE: &str = "Rustyvtuber Avatar";
@@ -28,11 +28,12 @@ pub fn show(ctx: &Context, st: &mut AppState) {
     }
     let cfg = st.settings.avatar_window.clone();
     let caps = platform::capabilities();
-    let (_, image, _) = st.stage_image(ctx);
+    let visual = st.visual.clone();
     let talking = st.audio.talking;
 
     let mut builder = ViewportBuilder::default()
         .with_title(WINDOW_TITLE)
+        .with_icon(super::app_icon())
         .with_inner_size(cfg.size)
         .with_min_inner_size([120.0, 120.0])
         .with_decorations(!cfg.borderless)
@@ -59,7 +60,7 @@ pub fn show(ctx: &Context, st: &mut AppState) {
         Frame::new().fill(background_color(cfg.background)).show(ui, |ui| {
             let rect = ui.max_rect();
             let response = ui.interact(rect, ui.make_persistent_id("avatar_surface"), Sense::click_and_drag());
-            draw_avatar(ui, rect, &image, talking);
+            draw_avatar(ui, rect, &visual, talking);
             if cfg.borderless && !cfg.click_through {
                 move_and_resize(ui, rect);
             }
@@ -90,15 +91,10 @@ fn remember_geometry(st: &mut AppState, info: &egui::ViewportInfo) {
     }
 }
 
-fn draw_avatar(ui: &Ui, rect: Rect, image: &ImageState, talking: bool) {
+fn draw_avatar(ui: &Ui, rect: Rect, visual: &Visual, talking: bool) {
     let painter = ui.painter();
-    match image {
-        ImageState::Ready(tex) => {
-            let ts = tex.resolution_vec2();
-            let scale = (rect.width() / ts.x).min(rect.height() / ts.y);
-            let img = Rect::from_center_size(rect.center(), ts * scale);
-            painter.image(tex.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-        }
+    match &visual.image {
+        ImageState::Ready(tex) => widgets::paint_blended(painter, rect, tex, visual.previous.as_ref(), visual.blend),
         // No image yet: show the mascot so the window is never mysteriously empty.
         _ => widgets::sprout_icon(painter, rect.center(), rect.width().min(rect.height()) * 0.8, talking),
     }

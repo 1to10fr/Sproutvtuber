@@ -15,6 +15,19 @@ use egui::{Align, Frame, Layout, Margin, RichText, ScrollArea, Sense, Stroke, Ui
 use crate::state::{AppState, NoticeLevel, Page};
 use theme::*;
 
+/// App icon for window title bars and the taskbar.
+pub fn app_icon() -> std::sync::Arc<egui::IconData> {
+    static ICON: std::sync::OnceLock<std::sync::Arc<egui::IconData>> = std::sync::OnceLock::new();
+    ICON.get_or_init(|| {
+        let icon = image::load_from_memory(include_bytes!("../../assets/icons/icon.png")).ok().map(|img| {
+            let rgba = img.to_rgba8();
+            egui::IconData { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() }
+        });
+        std::sync::Arc::new(icon.unwrap_or_default())
+    })
+    .clone()
+}
+
 pub fn show(ui: &mut Ui, st: &mut AppState) {
     egui::Panel::left("nav")
         .exact_size(212.0)

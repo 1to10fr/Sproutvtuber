@@ -33,6 +33,12 @@ pub fn is_talking(rms: f32, threshold: f32) -> bool {
     rms > threshold
 }
 
+/// Suggest a talking threshold from the loudest background noise measured:
+/// comfortably above it, but never outside the slider range.
+pub fn suggest_threshold_db(noise_rms: f32) -> f32 {
+    (linear_to_db(noise_rms) + 10.0).clamp(-60.0, -5.0)
+}
+
 pub fn linear_to_db(linear: f32) -> f32 {
     if linear <= 1e-6 {
         DB_FLOOR

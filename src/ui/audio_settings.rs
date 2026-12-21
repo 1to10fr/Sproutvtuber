@@ -94,6 +94,18 @@ pub fn show(ui: &mut Ui, st: &mut AppState) {
             changed |= ui.add(egui::Slider::new(&mut a.release_ms, 50..=1500).suffix(" ms")).changed();
             ui.label(muted("quiet this long before Idle"));
         });
+        ui.horizontal(|ui| {
+            let busy = st.audio.calibration_progress();
+            let label = if busy.is_some() { "Listening..." } else { "Auto-set threshold" };
+            if ui.add_enabled(st.audio.is_running() && busy.is_none(), primary(label)).clicked() {
+                st.audio.begin_calibration();
+            }
+            ui.label(muted("Stay quiet for 2 seconds; the threshold lands just above your background noise."));
+        });
+        if let Some(p) = st.audio.calibration_progress() {
+            ui.add(egui::ProgressBar::new(p).desired_width(260.0));
+        }
+        let a = &mut st.settings.audio;
         if ui.button("Reset to defaults").clicked() {
             let d = AudioSettings::default();
             a.threshold_db = d.threshold_db;

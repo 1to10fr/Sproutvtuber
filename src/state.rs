@@ -11,6 +11,7 @@ use crate::audio::capture::{InputDeviceInfo, list_input_devices};
 use crate::audio::detector::db_to_linear;
 use crate::audio::engine::AudioRuntime;
 use crate::audio::smoothing::GateConfig;
+use crate::avatar::animation::{ease, fade_progress};
 use crate::avatar::character::Character;
 use crate::avatar::expression::{ControlMode, Expression};
 use crate::config::{Settings, paths};
@@ -57,10 +58,22 @@ pub struct Notice {
     pub text: String,
 }
 
+#[derive(Clone)]
 pub enum ImageState {
     Unassigned,
     Ready(TextureHandle),
     Broken(String),
+}
+
+/// What both avatar views should draw this frame, including any cross-fade.
+#[derive(Clone)]
+pub struct Visual {
+    pub shown: Expression,
+    pub image: ImageState,
+    pub fell_back: bool,
+    /// Image being faded out underneath, while `blend` < 1.
+    pub previous: Option<TextureHandle>,
+    pub blend: f32,
 }
 
 struct PendingImport {
@@ -80,6 +93,10 @@ pub struct AppState {
     pub notices: Vec<Notice>,
     /// Character id awaiting delete confirmation.
     pub confirm_delete: Option<String>,
+    pub visual: Visual,
+    shown_texture: Option<egui::TextureId>,
+    fade_start: Instant,
+    reconnect_at: Option<Instant>,
     pub hotkeys: HotkeyService,
     /// Action whose shortcut is being recorded on the Hotkeys page.
     pub recording: Option<Action>,
@@ -107,6 +124,10 @@ impl AppState {
             page: Page::Studio,
             notices: Vec::new(),
             confirm_delete: None,
+            visual: Visual { shown: Expression::Idle, image: ImageState::Unassigned, fell_back: false, previous: None, blend: 1.0 },
+            shown_texture: None,
+            fade_start: Instant::now(),
+            reconnect_at: None,
             hotkeys: HotkeyService::new(),
             recording: None,
             hotkey_errors: HashMap::new(),
@@ -155,6 +176,7 @@ impl AppState {
     }
 
     pub fn start_capture(&mut self) {
+        self.reconnect_at = None;
         let wanted = self.settings.audio.device_id.clone();
         match self.audio.start(wanted.as_deref()) {
             Ok(()) => {}
@@ -170,6 +192,7 @@ impl AppState {
     }
 
     pub fn stop_capture(&mut self) {
+        self.reconnect_at = None;
         self.audio.stop();
     }
 
@@ -241,6 +264,69 @@ impl AppState {
             other if want == Expression::Idle => (want, other, false),
             _ => (Expression::Idle, self.texture_for(ctx, &Expression::Idle), true),
         }
+    }
+
+    /// Decide what to draw and advance the cross-fade. Runs once per frame for all windows.
+    fn update_visual(&mut self, ctx: &Context) {
+        let (shown, image, fell_back) = self.stage_image(ctx);
+        let new_tex = if let ImageState::Ready(t) = &image { Some(t.id()) } else { None };
+        if new_tex != self.shown_texture {
+            self.visual.previous = match (&self.visual.image, new_tex) {
+                (ImageState::Ready(old), Some(_)) => Some(old.clone()),
+                _ => None,
+            };
+            self.fade_start = Instant::now();
+            self.shown_texture = new_tex;
+        }
+        let total = Duration::from_millis(u64::from(self.settings.appearance.transition_ms));
+        let progress = fade_progress(self.fade_start.elapsed(), total);
+        self.visual.blend = ease(progress);
+        if progress >= 1.0 {
+            self.visual.previous = None;
+        } else {
+            ctx.request_repaint();
+        }
+        self.visual.shown = shown;
+        self.visual.image = image;
+        self.visual.fell_back = fell_back;
+    }
+
+    /// After the microphone drops out, keep trying the same device every few seconds.
+    fn try_reconnect(&mut self, ctx: &Context) {
+        let Some(at) = self.reconnect_at else { return };
+        let now = Instant::now();
+        if now < at {
+            ctx.request_repaint_after(at - now);
+            return;
+        }
+        let wanted = self.settings.audio.device_id.clone();
+        if self.audio.start(wanted.as_deref()).is_ok() {
+            self.reconnect_at = None;
+            self.notices.retain(|n| !n.text.starts_with("Microphone stopped"));
+            self.notify(NoticeLevel::Info, "Microphone reconnected.");
+        } else {
+            self.reconnect_at = Some(now + Duration::from_secs(3));
+            ctx.request_repaint_after(Duration::from_secs(3));
+        }
+    }
+
+    pub fn duplicate_current_character(&mut self) {
+        let id = self.settings.current_character.clone();
+        if let Some(new_id) = self.settings.duplicate_character(&id) {
+            self.settings.current_character = new_id;
+            self.mark_dirty();
+        }
+    }
+
+    pub fn move_current_character(&mut self, delta: i32) {
+        let id = self.settings.current_character.clone();
+        self.settings.move_character(&id, delta);
+        self.mark_dirty();
+    }
+
+    /// Forget cached images so files that were moved back or fixed load again.
+    pub fn reload_images(&mut self) {
+        self.textures.clear();
     }
 
     pub fn import_pending(&self) -> bool {
@@ -443,9 +529,21 @@ impl AppState {
         let gate = self.gate_config();
         self.audio.poll(gate);
         if let Some(msg) = self.audio.take_error() {
-            self.notify(NoticeLevel::Error, msg);
+            self.notify(NoticeLevel::Error, format!("{msg} Trying to reconnect..."));
             self.refresh_devices();
+            self.reconnect_at = Some(Instant::now() + Duration::from_secs(3));
         }
+        self.try_reconnect(ctx);
+        if let Some(db) = self.audio.take_calibration_result() {
+            self.settings.audio.threshold_db = db;
+            self.mark_dirty();
+            self.notify(NoticeLevel::Info, format!("Threshold set to {db:.0} dB, just above your background noise."));
+        }
+        let scale = self.settings.appearance.ui_scale;
+        if (ctx.zoom_factor() - scale).abs() > 0.001 {
+            ctx.set_zoom_factor(scale);
+        }
+        self.update_visual(ctx);
         self.poll_import();
         let now = Instant::now();
         if self.mode.expire(now) {
